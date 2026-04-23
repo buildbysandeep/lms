@@ -109,6 +109,32 @@ enum ActivityType {
   PURCHASE_MADE
 }
 
+enum LessonType {
+  VIDEO
+  READING
+  QUIZ
+  ASSIGNMENT
+}
+
+enum CourseAnnouncementStatus {
+  DRAFT
+  SCHEDULED
+  SENT
+}
+
+enum QnAStatus {
+  OPEN
+  ANSWERED
+  LOCKED
+}
+
+enum CourseEditorStep {
+  BASICS
+  CURRICULUM
+  PRICING
+  REVIEW
+}
+
 // ---------------------------------------------------------------
 // Users & Auth
 // ---------------------------------------------------------------
@@ -175,6 +201,20 @@ model TeacherProfile {
   contributorTier     String?
   bankDetails         Json?
   joinedAt            DateTime           @default(now())
+
+  availableBalanceCents Int     @default(0)
+  pendingBalanceCents   Int     @default(0)
+  nextPayoutAt          DateTime?
+  payoutIntervalDays    Int     @default(14)
+  payoutMethodLabel     String?
+  payoutAccountLast4    String?
+
+  linkedInUrl   String?
+  websiteUrl    String?
+  youtubeUrl    String?
+  twitterHandle String?
+  introVideoUrl String?
+  profileCompleteness Int @default(0)
 
   courses Course[]
   payouts Payout[]
@@ -245,12 +285,15 @@ model Category {
 model Course {
   id            String           @id @default(cuid())
   title         String
+  subtitle      String?
+  tagLine       String?
   slug          String           @unique
   description   String?
   thumbnailUrl  String?
   iconName      String?
   priceCents    Int              @default(0)
   status        CourseStatus     @default(DRAFT)
+  editorStep    CourseEditorStep @default(BASICS)
   priority      CoursePriority   @default(NORMAL)
   compliance    ComplianceStatus @default(OK)
   isFeatured    Boolean          @default(false)
@@ -258,6 +301,7 @@ model Course {
   totalHours    Float            @default(0)
   totalStudents Int              @default(0)
   avgRating     Float            @default(0)
+  totalReviews  Int              @default(0)
 
   instructorId String
   instructor   TeacherProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
@@ -265,16 +309,20 @@ model Course {
   categoryId String?
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  submittedAt DateTime?
-  reviewedAt  DateTime?
+  submittedAt       DateTime?
+  reviewedAt        DateTime?
+  lastContentEditAt DateTime?
+  publishedAt       DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  modules     CourseModule[]
-  enrollments Enrollment[]
-  purchases   Purchase[]
-  reviews     Review[]
-  flags       CourseFlag[]
+  modules       CourseModule[]
+  enrollments   Enrollment[]
+  purchases     Purchase[]
+  reviews       Review[]
+  flags         CourseFlag[]
+  announcements CourseAnnouncement[]
+  qnaThreads    QnAThread[]
 
   @@index([status])
   @@index([categoryId])
@@ -295,12 +343,20 @@ model CourseModule {
 }
 
 model CourseLesson {
-  id           String @id @default(cuid())
+  id           String     @id @default(cuid())
   moduleId     String
   title        String
-  order        Int    @default(0)
-  durationMins Int    @default(0)
-  contentType  String @default("video")
+  description  String?
+  order        Int        @default(0)
+  durationMins Int        @default(0)
+  contentType  String     @default("video")
+  lessonType   LessonType @default(VIDEO)
+  isPublished  Boolean    @default(false)
+  publishedAt  DateTime?
+  body         Json?
+  videoUrl     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   module CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
 
@@ -321,12 +377,16 @@ model CourseFlag {
 }
 
 model Review {
-  id        String   @id @default(cuid())
-  courseId  String
-  studentId String
-  rating    Int
-  comment   String?
-  createdAt DateTime @default(now())
+  id              String   @id @default(cuid())
+  courseId        String
+  studentId       String
+  rating          Int
+  comment         String?
+  teacherResponse String?
+  respondedAt     DateTime?
+  helpfulCount    Int      @default(0)
+  reportedCount   Int      @default(0)
+  createdAt       DateTime @default(now())
 
   course  Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
   student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -376,16 +436,19 @@ model Purchase {
 }
 
 model Payout {
-  id           String       @id @default(cuid())
-  teacherId    String
-  amountCents  Int
-  currency     String       @default("USD")
-  method       PayoutMethod @default(STRIPE)
-  status       PayoutStatus @default(PENDING)
-  referenceId  String?
-  notes        String?
-  requestedAt  DateTime     @default(now())
-  processedAt  DateTime?
+  id              String       @id @default(cuid())
+  teacherId       String
+  amountCents     Int
+  currency        String       @default("USD")
+  method          PayoutMethod @default(STRIPE)
+  status          PayoutStatus @default(PENDING)
+  referenceId     String?
+  publicReference String?
+  periodStart     DateTime?
+  periodEnd       DateTime?
+  notes           String?
+  requestedAt     DateTime     @default(now())
+  processedAt     DateTime?
 
   teacher TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
@@ -475,4 +538,64 @@ model PlatformSetting {
   value     Json
   label     String?
   updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------
+// Teacher: course announcements
+// ---------------------------------------------------------------
+
+model CourseAnnouncement {
+  id          String                    @id @default(cuid())
+  courseId    String
+  course      Course                    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  status      CourseAnnouncementStatus  @default(DRAFT)
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  opens       Int                       @default(0)
+  clicks      Int                       @default(0)
+  reach       Int                       @default(0)
+  authorId    String?
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@index([courseId])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------
+// Teacher: Q&A
+// ---------------------------------------------------------------
+
+model QnAThread {
+  id             String    @id @default(cuid())
+  courseId       String
+  course         Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  authorId       String
+  title          String
+  body           String
+  status         QnAStatus @default(OPEN)
+  lastActivityAt DateTime  @default(now())
+  moduleHint     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  messages QnAMessage[]
+
+  @@index([courseId])
+  @@index([status])
+}
+
+model QnAMessage {
+  id         String    @id @default(cuid())
+  threadId   String
+  thread    QnAThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId   String
+  authorKind UserKind  @default(STUDENT)
+  body       String
+  attachments Json?
+  createdAt  DateTime  @default(now())
+
+  @@index([threadId])
 }

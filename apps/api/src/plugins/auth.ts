@@ -24,6 +24,7 @@ declare module "fastify" {
   interface FastifyInstance {
     authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireAdmin: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    requireTeacher: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requirePermission: (
       permissionKey: string,
     ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
@@ -35,6 +36,7 @@ declare module "fastify" {
       kind: "ADMIN" | "TEACHER" | "STUDENT";
       roleSlug: string | null;
       permissions: Set<string>;
+      teacherProfileId?: string;
     };
   }
 }
@@ -61,6 +63,7 @@ export default fp(async (app) => {
             rolePermissions: { include: { permission: true } },
           },
         },
+        teacherProfile: { select: { id: true } },
       },
     });
 
@@ -78,6 +81,7 @@ export default fp(async (app) => {
       kind: user.kind,
       roleSlug: user.role?.slug ?? null,
       permissions,
+      teacherProfileId: user.teacherProfile?.id,
     };
   });
 
@@ -85,6 +89,16 @@ export default fp(async (app) => {
     await app.authenticate(request, reply);
     if (request.currentUser?.kind !== "ADMIN") {
       throw forbidden("Admin access required");
+    }
+  });
+
+  app.decorate("requireTeacher", async (request: FastifyRequest, reply: FastifyReply) => {
+    await app.authenticate(request, reply);
+    if (request.currentUser?.kind !== "TEACHER") {
+      throw forbidden("Teacher access required");
+    }
+    if (!request.currentUser.teacherProfileId) {
+      throw forbidden("Teacher profile missing");
     }
   });
 

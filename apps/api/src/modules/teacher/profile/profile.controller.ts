@@ -1,0 +1,35 @@
+import type { FastifyRequest } from "fastify";
+import { z } from "zod";
+import * as service from "./profile.service.js";
+import { logAudit } from "../../../lib/audit.js";
+
+const updateSchema = z.object({
+  name: z.string().min(2).optional(),
+  headline: z.string().max(200).optional(),
+  bio: z.string().max(1500).optional(),
+  avatarUrl: z.string().url().nullable().optional(),
+  expertise: z.string().max(200).optional(),
+  linkedInUrl: z.string().url().nullable().optional(),
+  websiteUrl: z.string().url().nullable().optional(),
+  youtubeUrl: z.string().url().nullable().optional(),
+  twitterHandle: z.string().max(50).nullable().optional(),
+  introVideoUrl: z.string().url().nullable().optional(),
+});
+
+export async function getProfile(request: FastifyRequest) {
+  return service.getProfile(request.currentUser!.id);
+}
+
+export async function updateProfile(request: FastifyRequest) {
+  const data = updateSchema.parse(request.body);
+  const updated = await service.updateProfile(request.currentUser!.id, data);
+  await logAudit({
+    request,
+    action: "teacher.profile.updated",
+    actorId: request.currentUser!.id,
+    actorLabel: "teacher",
+    targetType: "TeacherProfile",
+    targetId: updated.teacherProfile.id,
+  });
+  return updated;
+}

@@ -25,7 +25,13 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await app.register(helmet, { global: true, contentSecurityPolicy: false });
   await app.register(cors, {
-    origin: [env.WEB_ORIGIN, "http://localhost:3001", "http://localhost:3002", "http://localhost:3003"],
+    origin: [
+      env.WEB_ORIGIN,
+      env.TEACHER_WEB_ORIGIN,
+      "http://localhost:3001",
+      "http://localhost:3002",
+      "http://localhost:3003",
+    ],
     credentials: true,
   });
   await app.register(cookie);

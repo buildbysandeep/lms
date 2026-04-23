@@ -130,6 +130,85 @@ async function upsertAdmin() {
   });
 }
 
+async function upsertDemoTeacher() {
+  const email = (process.env.SEED_TEACHER_EMAIL ?? "teacher@excilling.lms").toLowerCase();
+  const name = process.env.SEED_TEACHER_NAME ?? "Dr. Sarah Thompson";
+  const password = process.env.SEED_TEACHER_PASSWORD ?? "teacher12345";
+  const hash = await bcrypt.hash(password, 10);
+
+  const user = await prisma.user.upsert({
+    where: { email },
+    update: {
+      name,
+      kind: "TEACHER",
+      status: "ACTIVE",
+      passwordHash: hash,
+      bio: "Senior UX/UI designer and creative strategist with 12+ years shipping product-grade interfaces.",
+      location: "New York, US",
+    },
+    create: {
+      email,
+      name,
+      kind: "TEACHER",
+      status: "ACTIVE",
+      passwordHash: hash,
+      bio: "Senior UX/UI designer and creative strategist with 12+ years shipping product-grade interfaces.",
+      location: "New York, US",
+      avatarUrl:
+        "https://api.dicebear.com/7.x/initials/svg?seed=Sarah+Thompson&backgroundColor=004ac6&textColor=ffffff",
+    },
+  });
+
+  await prisma.teacherProfile.upsert({
+    where: { userId: user.id },
+    update: {
+      headline: "Senior UX/UI Designer & Creative Strategist",
+      expertise: "Design Systems, Typography, UX Research",
+      verificationStatus: "VERIFIED",
+      sharePercent: 80,
+      totalEarningsCents: 14290000,
+      totalPayoutsCents: 12800000,
+      monthlyGrowthPct: 12,
+      rating: 4.9,
+      contributorTier: "Curator",
+      availableBalanceCents: 1428050,
+      pendingBalanceCents: 612500,
+      nextPayoutAt: dayjs().add(4, "day").toDate(),
+      payoutIntervalDays: 14,
+      payoutMethodLabel: "Bank Transfer",
+      payoutAccountLast4: "4492",
+      linkedInUrl: "https://linkedin.com/in/sarah-thompson",
+      websiteUrl: "https://sarahthompson.design",
+      youtubeUrl: "https://youtube.com/@sarahthompson",
+      twitterHandle: "@sarah_designs",
+      profileCompleteness: 85,
+    },
+    create: {
+      userId: user.id,
+      headline: "Senior UX/UI Designer & Creative Strategist",
+      expertise: "Design Systems, Typography, UX Research",
+      verificationStatus: "VERIFIED",
+      sharePercent: 80,
+      totalEarningsCents: 14290000,
+      totalPayoutsCents: 12800000,
+      monthlyGrowthPct: 12,
+      rating: 4.9,
+      contributorTier: "Curator",
+      availableBalanceCents: 1428050,
+      pendingBalanceCents: 612500,
+      nextPayoutAt: dayjs().add(4, "day").toDate(),
+      payoutIntervalDays: 14,
+      payoutMethodLabel: "Bank Transfer",
+      payoutAccountLast4: "4492",
+      linkedInUrl: "https://linkedin.com/in/sarah-thompson",
+      websiteUrl: "https://sarahthompson.design",
+      youtubeUrl: "https://youtube.com/@sarahthompson",
+      twitterHandle: "@sarah_designs",
+      profileCompleteness: 85,
+    },
+  });
+}
+
 async function upsertCategories() {
   const categories = [
     { name: "Design", slug: "design", description: "UI/UX, Graphic, Motion", iconName: "palette", colorHex: "#2563EB", trending: true },
@@ -386,6 +465,425 @@ async function seedPeopleAndCourses() {
   }
 }
 
+async function seedTeacherContent() {
+  const email = (process.env.SEED_TEACHER_EMAIL ?? "teacher@excilling.lms").toLowerCase();
+  const teacherUser = await prisma.user.findUnique({
+    where: { email },
+    include: { teacherProfile: true },
+  });
+  if (!teacherUser?.teacherProfile) return;
+  const profileId = teacherUser.teacherProfile.id;
+
+  const designCat = await prisma.category.findUnique({ where: { slug: "design" } });
+  const devCat = await prisma.category.findUnique({ where: { slug: "development" } });
+  if (!designCat || !devCat) return;
+
+  const coursesSpec = [
+    {
+      slug: "mastering-minimalist-ui",
+      title: "Mastering Minimalist UI",
+      subtitle: "Craft beautiful, focused interfaces with less.",
+      description:
+        "A hands-on program where you'll build a cohesive minimalist design system from scratch, covering type, color, rhythm, and motion.",
+      thumbnailUrl:
+        "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=1280&q=80",
+      tagLine: "Masterclass 2024",
+      priceCents: 14900,
+      categoryId: designCat.id,
+      status: "PUBLISHED" as const,
+      featured: true,
+      modules: 6,
+      hours: 9.5,
+      students: 1248,
+      rating: 4.9,
+      totalReviews: 342,
+    },
+    {
+      slug: "typography-for-modern-web",
+      title: "Typography for Modern Web",
+      subtitle: "Set type that feels inevitable.",
+      description:
+        "A focused course on web typography — from pairing and scale to variable fonts and performance.",
+      thumbnailUrl:
+        "https://images.unsplash.com/photo-1499914485622-a88fac536970?w=1280&q=80",
+      tagLine: "Draft",
+      priceCents: 0,
+      categoryId: designCat.id,
+      status: "DRAFT" as const,
+      featured: false,
+      modules: 0,
+      hours: 0,
+      students: 0,
+      rating: 0,
+      totalReviews: 0,
+    },
+    {
+      slug: "advanced-digital-composition",
+      title: "Advanced Digital Composition",
+      subtitle: "Visual systems for high-impact layouts",
+      description:
+        "Go beyond the basics of layout: explore grids, rhythm, focal hierarchy and the invisible structure of great interfaces.",
+      thumbnailUrl:
+        "https://images.unsplash.com/photo-1559028012-481c04fa702d?w=1280&q=80",
+      tagLine: "Masterclass 2024",
+      priceCents: 19900,
+      categoryId: designCat.id,
+      status: "PENDING_REVIEW" as const,
+      featured: false,
+      modules: 4,
+      hours: 7,
+      students: 124,
+      rating: 4.7,
+      totalReviews: 48,
+    },
+  ];
+
+  const courseIds: Record<string, string> = {};
+  for (const c of coursesSpec) {
+    const course = await prisma.course.upsert({
+      where: { slug: c.slug },
+      update: {
+        title: c.title,
+        subtitle: c.subtitle,
+        description: c.description,
+        thumbnailUrl: c.thumbnailUrl,
+        tagLine: c.tagLine,
+        priceCents: c.priceCents,
+        categoryId: c.categoryId,
+        status: c.status,
+        isFeatured: c.featured,
+        totalModules: c.modules,
+        totalHours: c.hours,
+        totalStudents: c.students,
+        avgRating: c.rating,
+        totalReviews: c.totalReviews,
+        instructorId: profileId,
+        publishedAt: c.status === "PUBLISHED" ? dayjs().subtract(2, "month").toDate() : null,
+        lastContentEditAt: dayjs().subtract(Math.floor(Math.random() * 72), "hour").toDate(),
+      },
+      create: {
+        slug: c.slug,
+        title: c.title,
+        subtitle: c.subtitle,
+        description: c.description,
+        thumbnailUrl: c.thumbnailUrl,
+        tagLine: c.tagLine,
+        priceCents: c.priceCents,
+        categoryId: c.categoryId,
+        status: c.status,
+        isFeatured: c.featured,
+        totalModules: c.modules,
+        totalHours: c.hours,
+        totalStudents: c.students,
+        avgRating: c.rating,
+        totalReviews: c.totalReviews,
+        instructorId: profileId,
+        publishedAt: c.status === "PUBLISHED" ? dayjs().subtract(2, "month").toDate() : null,
+        lastContentEditAt: dayjs().subtract(Math.floor(Math.random() * 72), "hour").toDate(),
+      },
+    });
+    courseIds[c.slug] = course.id;
+  }
+
+  const masterCourseId = courseIds["mastering-minimalist-ui"];
+  const compositionCourseId = courseIds["advanced-digital-composition"];
+
+  const modulesSpec = [
+    {
+      courseId: masterCourseId,
+      title: "Module 1: Foundations of Color Theory",
+      order: 0,
+      durationMins: 45,
+      lessons: [
+        { title: "Color Fundamentals", type: "VIDEO" as const, duration: 12, published: true },
+        { title: "Contrast & Accessibility", type: "READING" as const, duration: 10, published: true },
+        { title: "Quiz: Color Systems", type: "QUIZ" as const, duration: 8, published: true },
+      ],
+    },
+    {
+      courseId: masterCourseId,
+      title: "Module 2: Typographic Rhythm",
+      order: 1,
+      durationMins: 60,
+      lessons: [
+        { title: "Baseline Grids in Practice", type: "VIDEO" as const, duration: 18, published: true },
+        { title: "Pairing Fonts with Intent", type: "READING" as const, duration: 12, published: false },
+      ],
+    },
+    {
+      courseId: masterCourseId,
+      title: "Module 3: Systems Thinking",
+      order: 2,
+      durationMins: 75,
+      lessons: [
+        { title: "Design Tokens Explained", type: "VIDEO" as const, duration: 22, published: false },
+        { title: "Building Your First Token Library", type: "ASSIGNMENT" as const, duration: 30, published: false },
+      ],
+    },
+    {
+      courseId: compositionCourseId,
+      title: "Module 1: Grids & Hierarchy",
+      order: 0,
+      durationMins: 50,
+      lessons: [
+        { title: "Module Anatomy", type: "VIDEO" as const, duration: 15, published: true },
+        { title: "Quiz: Layout Principles", type: "QUIZ" as const, duration: 10, published: true },
+      ],
+    },
+    {
+      courseId: compositionCourseId,
+      title: "Module 2: Composition Patterns",
+      order: 1,
+      durationMins: 40,
+      lessons: [
+        { title: "Breaking the Grid", type: "VIDEO" as const, duration: 20, published: false },
+      ],
+    },
+    {
+      courseId: compositionCourseId,
+      title: "Module 3: Advanced Layering",
+      order: 2,
+      durationMins: 0,
+      lessons: [],
+    },
+  ];
+
+  for (const m of modulesSpec) {
+    const existing = await prisma.courseModule.findFirst({
+      where: { courseId: m.courseId, title: m.title },
+    });
+    const mod = existing
+      ? await prisma.courseModule.update({
+          where: { id: existing.id },
+          data: { order: m.order, durationMins: m.durationMins },
+        })
+      : await prisma.courseModule.create({
+          data: {
+            courseId: m.courseId,
+            title: m.title,
+            order: m.order,
+            durationMins: m.durationMins,
+          },
+        });
+
+    for (let i = 0; i < m.lessons.length; i++) {
+      const l = m.lessons[i];
+      const existingLesson = await prisma.courseLesson.findFirst({
+        where: { moduleId: mod.id, title: l.title },
+      });
+      const baseData = {
+        moduleId: mod.id,
+        title: l.title,
+        order: i,
+        durationMins: l.duration,
+        lessonType: l.type,
+        contentType: l.type.toLowerCase(),
+        isPublished: l.published,
+        publishedAt: l.published ? dayjs().subtract(2, "week").toDate() : null,
+      };
+      if (existingLesson) {
+        await prisma.courseLesson.update({ where: { id: existingLesson.id }, data: baseData });
+      } else {
+        await prisma.courseLesson.create({ data: baseData });
+      }
+    }
+  }
+
+  const annSpec = [
+    {
+      courseId: masterCourseId,
+      title: "Module 4: React Performance Optimization Guide",
+      body: "Hey everyone! I've just uploaded a comprehensive PDF covering our advanced performance techniques. Please review it before Wednesday's live session.",
+      status: "SENT" as const,
+      sentAt: dayjs().subtract(3, "day").hour(9).minute(15).toDate(),
+      opens: 1406,
+      clicks: 812,
+      reach: 1482,
+    },
+    {
+      courseId: masterCourseId,
+      title: "Final Project Briefing",
+      body: "A live briefing for the capstone project. Bring your work-in-progress Figma files.",
+      status: "SCHEDULED" as const,
+      scheduledAt: dayjs().add(6, "day").hour(17).toDate(),
+      opens: 0,
+      clicks: 0,
+      reach: 1248,
+    },
+    {
+      courseId: masterCourseId,
+      title: "Mid-term Feedback Loop",
+      body: "Draft: gather feedback on Week 3 exercises before Friday.",
+      status: "DRAFT" as const,
+      opens: 0,
+      clicks: 0,
+      reach: 0,
+    },
+  ];
+
+  for (const a of annSpec) {
+    const existing = await prisma.courseAnnouncement.findFirst({
+      where: { courseId: a.courseId, title: a.title },
+    });
+    if (existing) {
+      await prisma.courseAnnouncement.update({
+        where: { id: existing.id },
+        data: { body: a.body, status: a.status, sentAt: a.sentAt ?? null, scheduledAt: a.scheduledAt ?? null, opens: a.opens, clicks: a.clicks, reach: a.reach },
+      });
+    } else {
+      await prisma.courseAnnouncement.create({
+        data: {
+          courseId: a.courseId,
+          title: a.title,
+          body: a.body,
+          status: a.status,
+          sentAt: a.sentAt ?? null,
+          scheduledAt: a.scheduledAt ?? null,
+          opens: a.opens,
+          clicks: a.clicks,
+          reach: a.reach,
+          authorId: teacherUser.id,
+        },
+      });
+    }
+  }
+
+  const studentProfiles = await prisma.studentProfile.findMany({
+    include: { user: true },
+    take: 5,
+  });
+  if (studentProfiles.length) {
+    for (const sp of studentProfiles) {
+      for (const courseId of [masterCourseId, compositionCourseId]) {
+        await prisma.enrollment.upsert({
+          where: { studentId_courseId: { studentId: sp.id, courseId } },
+          update: {},
+          create: {
+            studentId: sp.id,
+            courseId,
+            progressPercent: Math.floor(Math.random() * 95) + 5,
+            completedUnits: Math.floor(Math.random() * 8),
+            totalUnits: 12,
+            lastAccessedAt: dayjs().subtract(Math.floor(Math.random() * 5), "day").toDate(),
+          },
+        });
+      }
+    }
+
+    const first = studentProfiles[0];
+    const second = studentProfiles[1] ?? first;
+
+    const thread1 = await prisma.qnAThread.findFirst({
+      where: { courseId: masterCourseId, title: { contains: "Module 3" } },
+    });
+    const createThread1 = thread1
+      ? thread1
+      : await prisma.qnAThread.create({
+          data: {
+            courseId: masterCourseId,
+            authorId: first.user.id,
+            title: "Question about Module 3: Advanced Layering",
+            body: "Hi! I'm struggling with the depth mapping in the final exercise. Could you clarify when to use soft light vs multiply blending?",
+            status: "OPEN",
+            moduleHint: "Module 3: Advanced Layering",
+            lastActivityAt: dayjs().subtract(2, "hour").toDate(),
+          },
+        });
+
+    const msgCount = await prisma.qnAMessage.count({ where: { threadId: createThread1.id } });
+    if (msgCount === 0) {
+      await prisma.qnAMessage.createMany({
+        data: [
+          {
+            threadId: createThread1.id,
+            authorId: first.user.id,
+            authorKind: "STUDENT",
+            body: "I'm struggling with the depth mapping in the final exercise. Could you clarify when to use soft light vs multiply blending?",
+            createdAt: dayjs().subtract(3, "hour").toDate(),
+          },
+          {
+            threadId: createThread1.id,
+            authorId: second.user.id,
+            authorKind: "STUDENT",
+            body: "Same here — I hit this wall yesterday. Any pointers?",
+            createdAt: dayjs().subtract(2, "hour").toDate(),
+          },
+        ],
+      });
+    }
+
+    const reviewsSpec = [
+      {
+        courseId: masterCourseId,
+        studentId: first.id,
+        rating: 5,
+        comment:
+          "The architectural clarity of this course is unmatched. Sarah's ability to deconstruct complex systems is phenomenal.",
+        teacherResponse:
+          "Thank you Sarah! Your final project was a great example of this clarity in action.",
+        respondedAt: dayjs().subtract(2, "day").toDate(),
+        helpfulCount: 24,
+      },
+      {
+        courseId: masterCourseId,
+        studentId: second.id,
+        rating: 4,
+        comment:
+          "Deep dive into system architecture. Loved the last two modules — would love more live Q&A.",
+        helpfulCount: 8,
+      },
+    ];
+
+    for (const r of reviewsSpec) {
+      await prisma.review.upsert({
+        where: { courseId_studentId: { courseId: r.courseId, studentId: r.studentId } },
+        update: {
+          rating: r.rating,
+          comment: r.comment,
+          teacherResponse: r.teacherResponse ?? null,
+          respondedAt: r.respondedAt ?? null,
+          helpfulCount: r.helpfulCount,
+        },
+        create: {
+          courseId: r.courseId,
+          studentId: r.studentId,
+          rating: r.rating,
+          comment: r.comment,
+          teacherResponse: r.teacherResponse ?? null,
+          respondedAt: r.respondedAt ?? null,
+          helpfulCount: r.helpfulCount,
+        },
+      });
+    }
+  }
+
+  const priorPayoutCount = await prisma.payout.count({
+    where: { teacherId: profileId, publicReference: { not: null } },
+  });
+  if (priorPayoutCount < 3) {
+    const periods = [
+      { ref: "PL-90281", start: dayjs().subtract(6, "week"), end: dayjs().subtract(4, "week"), amount: 812400, status: "PAID" as const },
+      { ref: "PL-90115", start: dayjs().subtract(10, "week"), end: dayjs().subtract(8, "week"), amount: 745000, status: "PAID" as const },
+      { ref: "PL-90044", start: dayjs().subtract(2, "week"), end: dayjs(), amount: 612500, status: "PENDING" as const },
+    ];
+    for (const p of periods) {
+      await prisma.payout.create({
+        data: {
+          teacherId: profileId,
+          amountCents: p.amount,
+          status: p.status,
+          method: "BANK_TRANSFER",
+          publicReference: p.ref,
+          periodStart: p.start.toDate(),
+          periodEnd: p.end.toDate(),
+          requestedAt: p.end.toDate(),
+          processedAt: p.status === "PAID" ? p.end.add(2, "day").toDate() : null,
+        },
+      });
+    }
+  }
+}
+
 async function upsertSettings() {
   const defaults = [
     { category: "general", key: "general.siteName", label: "Site Name", value: "Excilling LMS" },
@@ -418,6 +916,9 @@ async function main() {
   console.log("Seeding admin user...");
   await upsertAdmin();
 
+  console.log("Seeding demo teacher...");
+  await upsertDemoTeacher();
+
   console.log("Seeding categories...");
   await upsertCategories();
 
@@ -426,6 +927,9 @@ async function main() {
 
   console.log("Seeding people, courses and engagement data...");
   await seedPeopleAndCourses();
+
+  console.log("Seeding teacher courses, curriculum, reviews, Q&A, payouts...");
+  await seedTeacherContent();
 
   console.log("✓ Seed complete");
 }
