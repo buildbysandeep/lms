@@ -1,7 +1,6 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
+"use client";
+
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { Toaster } from "sonner"; import { TooltipProvider } from "@lms/ui";
 import { AuthProvider } from "@/lib/auth-context";
 import { AdminLayout } from "@/components/shell/layout";
 import { ProtectedRoute } from "@/components/shell/protected-route";

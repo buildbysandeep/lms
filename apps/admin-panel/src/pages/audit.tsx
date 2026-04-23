@@ -1,22 +1,4 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { FileClock, Search, Download } from "lucide-react";
-import { api, type ListResponse } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useState } from "react"; import { useQuery } from "@tanstack/react-query"; import { FileClock, Search, Download } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Input, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Avatar, AvatarFallback, AvatarImage, Badge, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination } from "./students";
 import { initials, relativeTime } from "@/lib/utils";
 
@@ -172,6 +154,8 @@ export function AuditPage() {
     </div>
   );
 }
+
+export default AuditPage;
 
 function formatAction(action: string): string {
   return action

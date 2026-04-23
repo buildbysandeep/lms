@@ -1,23 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as ReTooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { Download, TrendingUp, Sparkles, UserPlus, Target } from "lucide-react";
-import { api } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useQuery } from "@tanstack/react-query"; import {   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip as ReTooltip, XAxis, YAxis, } from "recharts"; import { Download, TrendingUp, Sparkles, UserPlus, Target } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Skeleton, Avatar, AvatarFallback, AvatarImage } from "@lms/ui";
 import { formatCurrency, initials } from "@/lib/utils";
 import { StatCard } from "./students";
 
@@ -217,3 +198,5 @@ export function ReportsPage() {
     </div>
   );
 }
+
+export default ReportsPage;

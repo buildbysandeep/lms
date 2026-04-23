@@ -1,28 +1,4 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Mail,
-  MapPin,
-  MessageSquarePlus,
-  Phone,
-  Ban,
-  Clock,
-  Wallet,
-  BookOpen,
-  Trophy,
-} from "lucide-react";
-import { api } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useState } from "react"; import Link from "next/link"; import { useRouter } from "next/router"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   ArrowLeft, CheckCircle2, Mail, MapPin, MessageSquarePlus, Phone, Ban, Clock, Wallet, BookOpen, Trophy, } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Badge, Button, Avatar, AvatarFallback, AvatarImage, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, Skeleton } from "@lms/ui";
 import { formatCurrency, initials, relativeTime } from "@/lib/utils";
 import { StatusBadge } from "./students";
 
@@ -74,7 +50,8 @@ type StudentDetail = {
 };
 
 export function StudentDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const id = typeof router.query.id === "string" ? router.query.id : undefined;
   const queryClient = useQueryClient();
   const [newNote, setNewNote] = useState("");
 
@@ -118,7 +95,7 @@ export function StudentDetailPage() {
         actions={
           <>
             <Button variant="outline" size="sm" asChild>
-              <Link to="/students">
+              <Link href="/students">
                 <ArrowLeft className="h-4 w-4" /> Back to directory
               </Link>
             </Button>
@@ -338,6 +315,8 @@ export function StudentDetailPage() {
     </div>
   );
 }
+
+export default StudentDetailPage;
 
 function InfoRow({
   icon: Icon,

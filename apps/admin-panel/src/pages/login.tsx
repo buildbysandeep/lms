@@ -1,22 +1,23 @@
-import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { GraduationCap, Lock, Mail, ShieldCheck, ArrowRight } from "lucide-react";
-import { useAuth } from "@/lib/auth-context";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react"; import { useRouter } from "next/router"; import { GraduationCap, Lock, Mail, ShieldCheck, ArrowRight } from "lucide-react"; import { useAuth } from "@/lib/auth-context"; import { Button } from "@lms/ui";
 import { extractMessage } from "@/lib/api";
 
 export function LoginPage() {
   const { login, user } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? "/dashboard";
+  const router = useRouter();
+  const from = typeof router.query.from === "string" ? router.query.from : "/dashboard";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (user) return <Navigate to={from} replace />;
+  useEffect(() => {
+    if (user) {
+      void router.replace(from);
+    }
+  }, [from, router, user]);
+
+  if (user) return null;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,7 +25,7 @@ export function LoginPage() {
     setError(null);
     try {
       await login(email, password);
-      navigate(from, { replace: true });
+      await router.replace(from);
     } catch (err) {
       setError(extractMessage(err));
     } finally {
@@ -142,3 +143,5 @@ export function LoginPage() {
     </div>
   );
 }
+
+export default LoginPage;

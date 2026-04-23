@@ -1,22 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Key, ShieldCheck, Users, Save, Plus } from "lucide-react";
-import { api } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Input, Label, Textarea } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
+import { useEffect, useMemo, useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { Key, ShieldCheck, Users, Save, Plus } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Checkbox, Skeleton, Input, Label, Textarea, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Badge } from "@lms/ui";
 import { cn } from "@/lib/utils";
 
 type Role = {
@@ -293,3 +275,5 @@ export function RolesPage() {
     </div>
   );
 }
+
+export default RolesPage;

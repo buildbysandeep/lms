@@ -1,15 +1,4 @@
-import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Save, Settings as SettingsIcon, Search } from "lucide-react";
-import { api } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input, Label, Textarea } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Skeleton } from "@/components/ui/skeleton";
-
+import { useEffect, useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { Save, Settings as SettingsIcon, Search } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Textarea, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Skeleton } from "@lms/ui";
 type SettingsResponse = {
   settings: Record<string, Record<string, unknown>>;
   raw: Array<{ id: string; key: string; category: string; label: string | null; value: unknown }>;
@@ -243,6 +232,8 @@ export function SettingsPage() {
     </div>
   );
 }
+
+export default SettingsPage;
 
 function IntegrationRow({
   name,

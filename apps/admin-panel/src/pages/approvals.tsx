@@ -1,30 +1,4 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Clock,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  ClipboardList,
-  AlertTriangle,
-} from "lucide-react";
-import { api, type ListResponse } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/input";
+import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   Clock, CheckCircle2, XCircle, Eye, ClipboardList, AlertTriangle, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Badge, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, Textarea } from "@lms/ui";
 import { StatCard } from "./students";
 import { initials, relativeTime } from "@/lib/utils";
 
@@ -240,3 +214,5 @@ export function ApprovalsPage() {
     </div>
   );
 }
+
+export default ApprovalsPage;

@@ -19,16 +19,22 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import { api } from "@/lib/api";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PageHeader } from "@/components/shell/page-header";
 import { formatCompact, formatCurrency, formatNumber, initials, relativeTime } from "@/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
-
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Skeleton,
+} from "@lms/ui";
 type DashboardData = {
   kpis: {
     totalUsers: number;
@@ -65,7 +71,7 @@ export function DashboardPage() {
               <Download className="h-4 w-4" /> Export Report
             </Button>
             <Button size="sm" asChild>
-              <Link to="/approvals">
+              <Link href="/approvals">
                 <ShieldIcon /> Review Approvals
               </Link>
             </Button>
@@ -201,7 +207,7 @@ export function DashboardPage() {
             <p className="text-sm text-on-surface-variant">Latest privileged events captured</p>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/audit">
+            <Link href="/audit">
               <BarChart3 className="h-4 w-4" /> Open audit log
             </Link>
           </Button>
@@ -252,6 +258,8 @@ export function DashboardPage() {
     </div>
   );
 }
+
+export default DashboardPage;
 
 function KpiCard({
   icon: Icon,
@@ -321,7 +329,7 @@ function AlertRow({
         <p className="text-xs text-on-surface-variant">{description}</p>
       </div>
       <Button size="sm" variant="ghost" asChild>
-        <Link to={to}>
+        <Link href={to}>
           {cta} <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </Button>

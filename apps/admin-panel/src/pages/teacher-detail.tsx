@@ -1,31 +1,4 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  BookOpen,
-  Wallet,
-  Star,
-  Ban,
-  Pencil,
-} from "lucide-react";
-import { api } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { useState } from "react"; import Link from "next/link"; import { useRouter } from "next/router"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   ArrowLeft, CheckCircle2, BookOpen, Wallet, Star, Ban, Pencil, } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Avatar, AvatarFallback, AvatarImage, Tabs, TabsContent, TabsList, TabsTrigger, Skeleton, Input, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@lms/ui";
 import { formatCurrency, initials, relativeTime } from "@/lib/utils";
 import { StatusBadge } from "./students";
 
@@ -71,7 +44,8 @@ type TeacherDetail = {
 };
 
 export function TeacherDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const id = typeof router.query.id === "string" ? router.query.id : undefined;
   const queryClient = useQueryClient();
   const [shareOpen, setShareOpen] = useState(false);
   const [share, setShare] = useState(70);
@@ -111,7 +85,7 @@ export function TeacherDetailPage() {
         actions={
           <>
             <Button size="sm" variant="outline" asChild>
-              <Link to="/teachers"><ArrowLeft className="h-4 w-4" /> Back</Link>
+              <Link href="/teachers"><ArrowLeft className="h-4 w-4" /> Back</Link>
             </Button>
             {t.verificationStatus !== "VERIFIED" ? (
               <Button
@@ -228,7 +202,7 @@ export function TeacherDetailPage() {
                       </div>
                       <div className="flex-1">
                         <Link
-                          to={`/courses`}
+                          href="/courses"
                           className="font-semibold text-on-surface hover:text-primary"
                         >
                           {c.title}
@@ -282,6 +256,8 @@ export function TeacherDetailPage() {
     </div>
   );
 }
+
+export default TeacherDetailPage;
 
 function MiniKpi({
   icon: Icon,

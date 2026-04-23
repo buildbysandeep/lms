@@ -1,21 +1,10 @@
-import { Bell, Search, LogOut, ChevronDown } from "lucide-react";
-import { useAuth } from "@/lib/auth-context";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Bell, Search, LogOut, ChevronDown } from "lucide-react"; import { useAuth } from "@/lib/auth-context"; import { Avatar, AvatarFallback, AvatarImage, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@lms/ui";
 import { initials } from "@/lib/utils";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/router";
 
 export function Topbar() {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-outline-variant/40 bg-surface-container-lowest/90 px-6 backdrop-blur">
@@ -53,16 +42,16 @@ export function Topbar() {
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
             <DropdownMenuSeparator className="mx-1 my-1 h-px bg-outline-variant/40" />
-            <DropdownMenuItem onSelect={() => navigate("/settings")}>
+            <DropdownMenuItem onSelect={() => router.push("/settings")}>
               Platform Settings
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate("/audit")}>
+            <DropdownMenuItem onSelect={() => router.push("/audit")}>
               View Audit Logs
             </DropdownMenuItem>
             <DropdownMenuSeparator className="mx-1 my-1 h-px bg-outline-variant/40" />
             <DropdownMenuItem
               onSelect={() => {
-                void logout().then(() => navigate("/login"));
+                void logout().then(() => router.push("/login"));
               }}
               className="text-error"
             >

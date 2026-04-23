@@ -1,4 +1,5 @@
-import { NavLink } from "react-router-dom";
+import Link from "next/link";
+import { useRouter } from "next/router";
 import {
   LayoutDashboard,
   BarChart3,
@@ -61,6 +62,8 @@ const NAV_SECTIONS: Array<{
 ];
 
 export function Sidebar() {
+  const router = useRouter();
+
   return (
     <aside className="hidden w-72 shrink-0 flex-col border-r border-outline-variant/40 bg-surface-container-lowest lg:flex">
       <div className="flex items-center gap-3 px-6 py-5">
@@ -84,13 +87,13 @@ export function Sidebar() {
               {section.label}
             </p>
             {section.items.map((item) => (
-              <NavLink
+              <Link
                 key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
+                href={item.to}
+                className={
                   cn(
                     "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                    isActive
+                    router.pathname === item.to
                       ? "bg-primary-fixed text-on-primary-fixed-variant"
                       : "text-on-surface-variant hover:bg-surface-container-low",
                   )
@@ -99,7 +102,7 @@ export function Sidebar() {
                 <item.icon className="h-4 w-4" />
                 <span className="flex-1">{item.label}</span>
                 <ChevronRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-60" />
-              </NavLink>
+              </Link>
             ))}
           </div>
         ))}

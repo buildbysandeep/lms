@@ -1,29 +1,4 @@
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Wallet,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  Search,
-  PlayCircle,
-  XCircle,
-} from "lucide-react";
-import { api, type ListResponse } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   Wallet, Clock, CheckCircle2, AlertTriangle, Search, PlayCircle, XCircle, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatCard, StatusBadge } from "./students";
 import { formatCurrency, initials, relativeTime } from "@/lib/utils";
 
@@ -233,3 +208,5 @@ export function PayoutsPage() {
     </div>
   );
 }
+
+export default PayoutsPage;

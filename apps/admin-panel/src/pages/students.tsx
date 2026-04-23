@@ -1,31 +1,33 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import {
-  Download,
-  Plus,
-  Search,
-  Users,
-  UserPlus,
-  Filter,
-  ArrowUpRight,
-} from "lucide-react";
+import Link from "next/link";
+import { Download, Plus, Search, Users, UserPlus, Filter, ArrowUpRight } from "lucide-react";
 import { api, type ListResponse } from "@/lib/api";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/shell/page-header";
 import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { PageHeader } from "@/components/shell/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+  Skeleton,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+} from "@lms/ui";
 import { formatCurrency, initials } from "@/lib/utils";
 
 type Student = {
@@ -161,7 +163,7 @@ export function StudentsPage() {
                         </Avatar>
                         <div>
                           <Link
-                            to={`/students/${student.id}`}
+                            href={`/students/${student.id}`}
                             className="font-semibold text-on-surface hover:text-primary"
                           >
                             {student.name}
@@ -179,7 +181,7 @@ export function StudentsPage() {
                     </TD>
                     <TD className="text-right">
                       <Button size="sm" variant="ghost" asChild>
-                        <Link to={`/students/${student.id}`}>
+                        <Link href={`/students/${student.id}`}>
                           View <ArrowUpRight className="h-3.5 w-3.5" />
                         </Link>
                       </Button>
@@ -313,3 +315,5 @@ export function Pagination({
     </div>
   );
 }
+
+export default StudentsPage;

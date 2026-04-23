@@ -1,22 +1,4 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Download, Plus, Search, ArrowUpRight } from "lucide-react";
-import { api, type ListResponse } from "@/lib/api";
-import { PageHeader } from "@/components/shell/page-header";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useState } from "react"; import { useQuery } from "@tanstack/react-query"; import Link from "next/link"; import { Download, Plus, Search, ArrowUpRight } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Input, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatusBadge } from "./students";
 import { formatCurrency, initials } from "@/lib/utils";
 
@@ -136,7 +118,7 @@ export function TeachersPage() {
                         </Avatar>
                         <div>
                           <Link
-                            to={`/teachers/${t.id}`}
+                            href={`/teachers/${t.id}`}
                             className="font-semibold text-on-surface hover:text-primary"
                           >
                             {t.name}
@@ -155,7 +137,7 @@ export function TeachersPage() {
                     </TD>
                     <TD className="text-right">
                       <Button size="sm" variant="ghost" asChild>
-                        <Link to={`/teachers/${t.id}`}>
+                        <Link href={`/teachers/${t.id}`}>
                           View <ArrowUpRight className="h-3.5 w-3.5" />
                         </Link>
                       </Button>
@@ -180,3 +162,5 @@ export function TeachersPage() {
     </div>
   );
 }
+
+export default TeachersPage;
