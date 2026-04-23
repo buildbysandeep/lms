@@ -6,3 +6,11 @@ build
 coverage
 .DS_Store
 *.log
+.env
+.env.local
+.env.*.local
+apps/*/.env
+!apps/*/.env.example
+
+.env
+screens
