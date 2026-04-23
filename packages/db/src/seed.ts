@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./env-bootstrap.js";
 import bcrypt from "bcryptjs";
 import dayjs from "dayjs";
 import { PrismaClient } from "@prisma/client";
@@ -9,7 +9,7 @@ import {
   ROLE_FINANCE_ADMIN,
   ROLE_SUPER_ADMIN,
   ROLE_SUPPORT_SPECIALIST,
-} from "../src/lib/constants.js";
+} from "../../../apps/api/src/lib/constants.js";
 
 const prisma = new PrismaClient();
 

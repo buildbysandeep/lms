@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./env-bootstrap.js";
 import { z } from "zod";
 
 const envSchema = z.object({

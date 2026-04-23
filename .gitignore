@@ -15,3 +15,4 @@ apps/*/.env
 .env
 screens
 .next
+tsconfig.tsbuildinfo

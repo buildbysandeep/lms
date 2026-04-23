@@ -1,1 +1,1 @@
-export { prisma } from "@lms/prisma";
+export { prisma } from "@lms/db";

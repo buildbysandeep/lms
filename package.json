@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "check-types": "turbo check-types"
+    "check-types": "turbo check-types",
+    "prisma": "pnpm --filter @lms/db db:sync"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
