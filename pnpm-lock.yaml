@@ -23,6 +23,12 @@ importers:
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.73.1(react@19.2.5))
+      '@lms/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
+      '@lms/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@lms/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -205,6 +211,12 @@ importers:
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.73.1(react@19.2.5))
+      '@lms/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
+      '@lms/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@lms/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -311,6 +323,12 @@ importers:
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.73.1(react@19.2.5))
+      '@lms/assets':
+        specifier: workspace:*
+        version: link:../../packages/assets
+      '@lms/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@lms/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -411,6 +429,17 @@ importers:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
+
+  packages/assets: {}
+
+  packages/config:
+    devDependencies:
+      tailwindcss:
+        specifier: ^3.4.17
+        version: 3.4.19(tsx@4.21.0)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
 
   packages/db:
     dependencies:

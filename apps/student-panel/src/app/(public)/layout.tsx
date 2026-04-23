@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { GraduationCap, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { brand } from "@lms/config";
 import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -11,11 +12,15 @@ export default async function PublicLayout({ children }: { children: React.React
       <header className="sticky top-0 z-40 w-full border-b border-outline-variant/40 bg-surface-container-lowest/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
           <Link href="/home" className="flex items-center gap-2">
-            <div className="soul-gradient flex h-9 w-9 items-center justify-center rounded-xl">
-              <GraduationCap className="h-5 w-5 text-white" />
-            </div>
+            <img
+              src={brand.logos.markSm}
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 rounded-xl"
+            />
             <span className="font-headline text-xl font-extrabold tracking-tight text-on-surface">
-              Excelling
+              {brand.displayName}
             </span>
           </Link>
 
@@ -74,12 +79,18 @@ export default async function PublicLayout({ children }: { children: React.React
           <div className="grid gap-8 md:grid-cols-4">
             <div>
               <div className="mb-3 flex items-center gap-2">
-                <div className="soul-gradient flex h-8 w-8 items-center justify-center rounded-xl">
-                  <GraduationCap className="h-4 w-4 text-white" />
-                </div>
-                <span className="font-headline text-lg font-extrabold text-on-surface">Excelling</span>
+                <img
+                  src={brand.logos.markSm}
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 shrink-0 rounded-lg"
+                />
+                <span className="font-headline text-lg font-extrabold text-on-surface">
+                  {brand.displayName}
+                </span>
               </div>
-              <p>Learn without limits. Grow every day.</p>
+              <p>{brand.defaultDescription}</p>
             </div>
             <div>
               <h4 className="mb-2 font-headline text-sm font-bold text-on-surface">Learn</h4>
@@ -105,7 +116,7 @@ export default async function PublicLayout({ children }: { children: React.React
             </div>
             <div>
               <h4 className="mb-2 font-headline text-sm font-bold text-on-surface">Company</h4>
-              <p>© {new Date().getFullYear()} Excelling, Inc.</p>
+              <p>{brand.copyright.line(new Date().getFullYear())}</p>
             </div>
           </div>
         </div>

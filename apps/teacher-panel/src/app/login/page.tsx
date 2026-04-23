@@ -1,7 +1,8 @@
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { LoginForm } from "./login-form";
-import { ArrowRight, GraduationCap } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { brand } from "@lms/config";
 
 export const dynamic = "force-dynamic";
 
@@ -25,19 +26,22 @@ export default async function TeacherLoginPage({
         <aside className="relative hidden flex-col justify-between overflow-hidden bg-surface-container-low p-12 md:flex">
           <div className="z-10">
             <div className="mb-16 flex items-center gap-3">
-              <div className="soul-gradient flex h-10 w-10 items-center justify-center rounded-xl">
-                <GraduationCap className="h-5 w-5 text-white" />
-              </div>
+              <img
+                src={brand.logos.markSm}
+                alt=""
+                width={40}
+                height={40}
+                className="h-10 w-10 shrink-0 rounded-xl"
+              />
               <span className="font-headline text-2xl font-extrabold tracking-tight text-on-surface">
-                The Digital Atelier
+                {brand.panels.teacher.tagline}
               </span>
             </div>
             <h1 className="mb-6 font-headline text-5xl font-extrabold leading-[1.1] tracking-tight text-on-surface">
               Share your expertise with the world
             </h1>
             <p className="max-w-md text-lg leading-relaxed text-on-surface-variant">
-              Empower students globally with your unique curriculum. Access professional tools to
-              build, manage, and scale your digital classroom.
+              {brand.panels.teacher.description}
             </p>
           </div>
           <div className="z-10 mt-12">

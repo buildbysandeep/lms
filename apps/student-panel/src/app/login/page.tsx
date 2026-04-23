@@ -2,7 +2,8 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { LoginForm } from "./login-form";
-import { ArrowRight, GraduationCap } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { brand } from "@lms/config";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +27,15 @@ export default async function StudentLoginPage({
         <aside className="relative hidden flex-col justify-between overflow-hidden bg-surface-container-low p-12 md:flex">
           <div className="z-10">
             <Link href="/home" className="mb-16 flex items-center gap-3">
-              <div className="soul-gradient flex h-10 w-10 items-center justify-center rounded-xl">
-                <GraduationCap className="h-5 w-5 text-white" />
-              </div>
+              <img
+                src={brand.logos.markSm}
+                alt=""
+                width={40}
+                height={40}
+                className="h-10 w-10 shrink-0 rounded-xl"
+              />
               <span className="font-headline text-2xl font-extrabold tracking-tight text-on-surface">
-                Excelling
+                {brand.displayName}
               </span>
             </Link>
             <h1 className="mb-6 font-headline text-5xl font-extrabold leading-[1.1] tracking-tight text-on-surface">
@@ -59,7 +64,7 @@ export default async function StudentLoginPage({
               </div>
             </div>
             <p className="text-sm font-semibold text-on-surface-variant">
-              Join 2M+ learners mastering new skills on Excelling.
+              Join 2M+ learners mastering new skills on {brand.displayName}.
             </p>
           </div>
           <div className="absolute -bottom-20 -right-20 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
@@ -87,7 +92,7 @@ export default async function StudentLoginPage({
           <LoginForm redirectTo={params.from ?? "/dashboard"} />
 
           <p className="mt-10 text-center text-sm text-on-surface-variant">
-            New to Excelling?{" "}
+            New to {brand.displayName}?{" "}
             <Link className="font-bold text-primary hover:underline" href="/signup">
               Create an account
             </Link>

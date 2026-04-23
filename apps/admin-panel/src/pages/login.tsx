@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react"; import { useRouter } from "next/router"; import { GraduationCap, Lock, Mail, ShieldCheck, ArrowRight } from "lucide-react"; import { useAuth } from "@/lib/auth-context"; import { Button } from "@lms/ui";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/router";
+import { Lock, Mail, ShieldCheck, ArrowRight } from "lucide-react";
+import { brand } from "@lms/config";
+import { useAuth } from "@/lib/auth-context";
+import { Button } from "@lms/ui";
 import { extractMessage } from "@/lib/api";
 
 export function LoginPage() {
@@ -48,14 +53,18 @@ export function LoginPage() {
 
       <main className="z-10 w-full max-w-lg">
         <div className="mb-10 flex flex-col items-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-xl soul-gradient text-white shadow-xl shadow-primary/30">
-            <GraduationCap className="h-8 w-8" />
-          </div>
+          <img
+            src={brand.logos.markLg}
+            alt=""
+            width={64}
+            height={64}
+            className="mb-4 h-16 w-16 rounded-xl shadow-xl shadow-primary/30"
+          />
           <h1 className="font-headline text-3xl font-extrabold tracking-tight text-on-surface">
-            Excilling LMS
+            {brand.legalName}
           </h1>
           <p className="mt-1 font-label text-xs font-semibold uppercase tracking-widest text-primary">
-            Admin Portal
+            {brand.panels.admin.productLabel}
           </p>
         </div>
 

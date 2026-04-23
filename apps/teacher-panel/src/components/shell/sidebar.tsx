@@ -10,6 +10,7 @@ import {
   Plus,
   UserCircle,
 } from "lucide-react";
+import { brand } from "@lms/config";
 import { cn } from "@lms/ui";
 
 const NAV = [
@@ -23,13 +24,22 @@ export function Sidebar() {
   const pathname = usePathname();
   return (
     <aside className="fixed left-0 top-0 z-50 flex h-screen w-64 flex-col border-r border-outline-variant/40 bg-surface-container-low p-4">
-      <div className="mb-8 px-2 pt-2">
-        <h1 className="font-headline text-xl font-extrabold tracking-tight text-on-surface">
-          The Digital Atelier
-        </h1>
-        <p className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
-          Instructor Portal
-        </p>
+      <div className="mb-8 flex items-start gap-3 px-2 pt-2">
+        <img
+          src={brand.logos.markSm}
+          alt=""
+          width={36}
+          height={36}
+          className="h-9 w-9 shrink-0 rounded-xl"
+        />
+        <div>
+          <h1 className="font-headline text-xl font-extrabold tracking-tight text-on-surface">
+            {brand.panels.teacher.tagline}
+          </h1>
+          <p className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
+            {brand.panels.teacher.productLabel}
+          </p>
+        </div>
       </div>
       <nav className="flex-1 space-y-1">
         {NAV.map(({ href, label, Icon }) => {

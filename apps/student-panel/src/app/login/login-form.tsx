@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { brand } from "@lms/config";
 import { loginAction, type AuthState } from "./actions";
 
 export function LoginForm({ redirectTo }: { redirectTo: string }) {
@@ -71,7 +72,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
         disabled={pending}
         className="soul-gradient flex w-full items-center justify-center gap-2 rounded-xl py-4 font-headline font-bold text-white shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
       >
-        <span>{pending ? "Signing in…" : "Sign in to Excelling"}</span>
+        <span>{pending ? "Signing in…" : `Sign in to ${brand.displayName}`}</span>
         <ArrowRight className="h-4 w-4" />
       </button>
     </form>

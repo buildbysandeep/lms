@@ -30,7 +30,11 @@
 
 @layer components {
   .soul-gradient {
-    background: linear-gradient(135deg, #004ac6 0%, #2563eb 100%);
+    background: linear-gradient(
+      135deg,
+      theme("colors.primary") 0%,
+      theme("colors.primary-container") 100%
+    );
   }
 
   .glass-panel {

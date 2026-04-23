@@ -11,8 +11,8 @@ import {
   Receipt,
   HelpCircle,
   Settings,
-  GraduationCap,
 } from "lucide-react";
+import { brand } from "@lms/config";
 import { cn } from "@lms/ui";
 
 const NAV = [
@@ -34,12 +34,16 @@ export function Sidebar() {
   return (
     <aside className="fixed left-0 top-0 z-40 hidden h-screen w-64 flex-col border-r border-outline-variant/40 bg-surface-container-low p-4 md:flex">
       <Link href="/dashboard" className="mb-8 flex items-center gap-3 px-2 pt-2">
-        <div className="soul-gradient flex h-9 w-9 items-center justify-center rounded-xl">
-          <GraduationCap className="h-5 w-5 text-white" />
-        </div>
+        <img
+          src={brand.logos.markSm}
+          alt=""
+          width={36}
+          height={36}
+          className="h-9 w-9 shrink-0 rounded-xl"
+        />
         <div>
           <h1 className="font-headline text-xl font-extrabold tracking-tight text-on-surface">
-            Excelling
+            {brand.displayName}
           </h1>
           <p className="text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
             Learner Portal

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { useRouter } from "next/router";
+import { brand } from "@lms/config";
 import {
   LayoutDashboard,
   BarChart3,
@@ -72,10 +73,10 @@ export function Sidebar() {
         </div>
         <div>
           <p className="font-headline text-sm font-extrabold tracking-tight text-on-surface">
-            Excilling LMS
+            {brand.legalName}
           </p>
           <p className="text-[11px] font-semibold uppercase tracking-widest text-primary">
-            Admin Console
+            {brand.panels.admin.productLabel}
           </p>
         </div>
       </div>

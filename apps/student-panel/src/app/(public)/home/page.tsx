@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { brand } from "@lms/config";
 import { apiGet } from "@/lib/api";
 import {
   ArrowRight,
@@ -422,8 +423,8 @@ export default async function MarketingHome() {
           <TrendingUp className="mx-auto mb-4 h-10 w-10" />
           <h2 className="font-headline text-4xl font-extrabold md:text-5xl">Start learning today</h2>
           <p className="mx-auto mt-4 max-w-2xl text-white/85">
-            Create a free Excelling account and get instant access to our community, free courses,
-            and learning paths.
+            Create a free {brand.displayName} account and get instant access to our community, free
+            courses, and learning paths.
           </p>
           <Link
             href="/signup"

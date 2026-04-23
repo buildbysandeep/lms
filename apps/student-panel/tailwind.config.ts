@@ -1,9 +1,9 @@
 import type { Config } from "tailwindcss";
+import { lmsTailwindPreset } from "@lms/config/tailwind-preset";
 import tailwindcssAnimate from "tailwindcss-animate";
-import preset from "@lms/ui/tailwind-preset";
 
 const config: Config = {
-  presets: [preset as Config],
+  presets: [lmsTailwindPreset as Config],
   content: [
     "./src/**/*.{ts,tsx}",
     "../../packages/ui/src/**/*.{ts,tsx}",

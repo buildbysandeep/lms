@@ -1,7 +1,39 @@
-import { useEffect, useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { Save, Settings as SettingsIcon, Search } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Input, Label, Textarea, Switch, Tabs, TabsContent, TabsList, TabsTrigger, Skeleton } from "@lms/ui";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Save, Settings as SettingsIcon, Search } from "lucide-react";
+import { brand } from "@lms/config";
+import { api } from "@/lib/api";
+import { PageHeader } from "@/components/shell/page-header";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Button,
+  Input,
+  Label,
+  Textarea,
+  Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Skeleton,
+} from "@lms/ui";
 type SettingsResponse = {
   settings: Record<string, Record<string, unknown>>;
   raw: Array<{ id: string; key: string; category: string; label: string | null; value: unknown }>;
+};
+
+type GeneralForm = {
+  siteName: string;
+  supportEmail: string;
+  maintenanceMode: boolean;
+};
+
+type SeoForm = {
+  titleTemplate: string;
+  description: string;
 };
 
 export function SettingsPage() {
@@ -17,15 +49,14 @@ export function SettingsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
   });
 
-  const [general, setGeneral] = useState({
-    siteName: "Excilling LMS",
-    supportEmail: "support@excilling.com",
+  const [general, setGeneral] = useState<GeneralForm>({
+    siteName: brand.legalName,
+    supportEmail: brand.contact.supportEmail,
     maintenanceMode: false,
   });
-  const [seo, setSeo] = useState({
-    titleTemplate: "{course_title} | Excilling Education",
-    description:
-      "Empower your team with world-class online learning. Excilling LMS provides high-performance educational tools for modern enterprises.",
+  const [seo, setSeo] = useState<SeoForm>({
+    titleTemplate: brand.seo.courseTitleTemplate,
+    description: brand.defaultDescription,
   });
 
   useEffect(() => {
