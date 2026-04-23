@@ -884,6 +884,275 @@ async function seedTeacherContent() {
   }
 }
 
+async function seedStudentContent() {
+  const email = (process.env.SEED_STUDENT_EMAIL ?? "student@excilling.lms").toLowerCase();
+  const name = process.env.SEED_STUDENT_NAME ?? "Alex Rivers";
+  const password = process.env.SEED_STUDENT_PASSWORD ?? "student12345";
+  const hash = await bcrypt.hash(password, 10);
+
+  const user = await prisma.user.upsert({
+    where: { email },
+    update: {
+      name,
+      kind: "STUDENT",
+      status: "ACTIVE",
+      passwordHash: hash,
+      location: "San Francisco, US",
+      bio: "Curious learner building product & design fluency.",
+    },
+    create: {
+      email,
+      name,
+      kind: "STUDENT",
+      status: "ACTIVE",
+      passwordHash: hash,
+      location: "San Francisco, US",
+      bio: "Curious learner building product & design fluency.",
+      avatarUrl:
+        "https://api.dicebear.com/7.x/initials/svg?seed=Alex+Rivers&backgroundColor=004ac6&textColor=ffffff",
+    },
+  });
+
+  const profile = await prisma.studentProfile.upsert({
+    where: { userId: user.id },
+    update: {
+      headline: "Product designer in training",
+      totalXP: 3480,
+      weeklyXP: 540,
+      weeklyGoalXP: 1200,
+      streakDays: 7,
+      longestStreak: 14,
+      lastActivityDate: dayjs().subtract(1, "day").toDate(),
+      timezone: "America/Los_Angeles",
+      language: "en",
+      subscriptionTier: "PREMIUM",
+      subscriptionRenewsAt: dayjs().add(22, "day").toDate(),
+    },
+    create: {
+      userId: user.id,
+      headline: "Product designer in training",
+      totalXP: 3480,
+      weeklyXP: 540,
+      weeklyGoalXP: 1200,
+      streakDays: 7,
+      longestStreak: 14,
+      lastActivityDate: dayjs().subtract(1, "day").toDate(),
+      timezone: "America/Los_Angeles",
+      language: "en",
+      subscriptionTier: "PREMIUM",
+      subscriptionRenewsAt: dayjs().add(22, "day").toDate(),
+    },
+  });
+
+  // Enrich published courses with student-facing metadata
+  const published = await prisma.course.findMany({ where: { status: "PUBLISHED" } });
+  for (let i = 0; i < published.length; i++) {
+    const c = published[i];
+    await prisma.course.update({
+      where: { id: c.id },
+      data: {
+        level: ["BEGINNER", "INTERMEDIATE", "ADVANCED"][i % 3],
+        language: "English",
+        isBestseller: i < 2,
+        subtitle: c.subtitle ?? "A hands-on learning experience.",
+        thumbnailUrl:
+          c.thumbnailUrl ??
+          `https://images.unsplash.com/photo-${[
+            "1507238691740-187a5b1d37b8",
+            "1499914485622-a88fac536970",
+            "1559028012-481c04fa702d",
+            "1517245386807-bb43f82c33c4",
+            "1497015289639-54688650d173",
+          ][i % 5]}?w=1280&q=80`,
+      },
+    });
+  }
+
+  // Enroll demo student in 3 courses
+  const enrollCourses = published.slice(0, 3);
+  for (let i = 0; i < enrollCourses.length; i++) {
+    const course = enrollCourses[i];
+    const progress = [68, 25, 92][i] ?? 10;
+    const status = progress >= 100 ? "COMPLETED" : "ACTIVE";
+    await prisma.enrollment.upsert({
+      where: { studentId_courseId: { studentId: profile.id, courseId: course.id } },
+      update: {
+        progressPercent: progress,
+        status,
+        lastAccessedAt: dayjs().subtract(i, "day").toDate(),
+        completedAt: status === "COMPLETED" ? dayjs().subtract(2, "day").toDate() : null,
+      },
+      create: {
+        studentId: profile.id,
+        courseId: course.id,
+        status,
+        progressPercent: progress,
+        completedUnits: Math.floor((progress / 100) * 12),
+        totalUnits: 12,
+        lastAccessedAt: dayjs().subtract(i, "day").toDate(),
+        completedAt: status === "COMPLETED" ? dayjs().subtract(2, "day").toDate() : null,
+      },
+    });
+
+    await prisma.purchase.upsert({
+      where: { transactionId: `SEED-STU-${course.id.slice(0, 6)}` },
+      update: {},
+      create: {
+        transactionId: `SEED-STU-${course.id.slice(0, 6)}`,
+        invoiceNumber: `INV-${new Date().getFullYear()}-${1000 + i}`,
+        studentId: profile.id,
+        courseId: course.id,
+        productName: course.title,
+        amountCents: course.priceCents,
+        status: "COMPLETED",
+        paymentBrand: i % 2 === 0 ? "Visa" : "Mastercard",
+        paymentLast4: ["4242", "5555", "0001"][i] ?? "4242",
+        createdAt: dayjs().subtract(i * 14 + 3, "day").toDate(),
+      },
+    });
+  }
+
+  // Wishlist: up to 3 other courses
+  const others = published.slice(3, 6);
+  for (const c of others) {
+    const existing = await prisma.wishlistItem.findUnique({
+      where: { studentId_courseId: { studentId: profile.id, courseId: c.id } },
+    });
+    if (!existing) {
+      await prisma.wishlistItem.create({ data: { studentId: profile.id, courseId: c.id } });
+    }
+  }
+
+  // Add activity events
+  const priorEvents = await prisma.activityEvent.count({ where: { studentId: profile.id } });
+  if (priorEvents === 0 && enrollCourses[0]) {
+    await prisma.activityEvent.createMany({
+      data: [
+        {
+          studentId: profile.id,
+          type: "LESSON_COMPLETED",
+          title: `Completed a lesson in ${enrollCourses[0].title}`,
+          createdAt: dayjs().subtract(1, "day").toDate(),
+        },
+        {
+          studentId: profile.id,
+          type: "COURSE_ENROLLED",
+          title: `Enrolled in ${enrollCourses[1]?.title ?? enrollCourses[0].title}`,
+          createdAt: dayjs().subtract(3, "day").toDate(),
+        },
+      ],
+    });
+  }
+
+  // Certificate for any completed courses
+  const completed = await prisma.enrollment.findMany({
+    where: { studentId: profile.id, status: "COMPLETED" },
+    include: { course: true },
+  });
+  for (const e of completed) {
+    const already = await prisma.certificate.findUnique({
+      where: { studentId_courseId: { studentId: profile.id, courseId: e.courseId } },
+    });
+    if (already) continue;
+    await prisma.certificate.create({
+      data: {
+        studentId: profile.id,
+        courseId: e.courseId,
+        certificateNumber: `EX-${new Date().getFullYear()}-${Math.floor(Math.random() * 9000) + 1000}`,
+        title: `Certificate in ${e.course.title}`,
+        skills: ["Design Thinking", "Systems", "UX Research"],
+        shareUrl: null,
+        pdfUrl: null,
+        credentialHash: `hash-${e.courseId.slice(0, 8)}`,
+      },
+    });
+  }
+
+  // Payment methods
+  const pmCount = await prisma.paymentMethod.count({ where: { studentId: profile.id } });
+  if (pmCount === 0) {
+    await prisma.paymentMethod.createMany({
+      data: [
+        {
+          studentId: profile.id,
+          brand: "Visa",
+          last4: "4242",
+          expMonth: 9,
+          expYear: 2028,
+          holderName: name,
+          isDefault: true,
+        },
+        {
+          studentId: profile.id,
+          brand: "Mastercard",
+          last4: "5555",
+          expMonth: 2,
+          expYear: 2027,
+          holderName: name,
+          isDefault: false,
+        },
+      ],
+    });
+  }
+
+  // Help articles
+  const helpArticles = [
+    {
+      slug: "getting-started-excelling",
+      title: "Getting Started with Excelling",
+      category: "Getting Started",
+      summary: "Create an account, complete your profile, and start learning in under 5 minutes.",
+      body:
+        "Welcome to Excelling! This guide walks you through creating your account, browsing the catalog, enrolling in your first course, and tracking progress.",
+      isPopular: true,
+      views: 4210,
+    },
+    {
+      slug: "billing-and-refunds",
+      title: "Billing, Refunds & Invoices",
+      category: "Billing",
+      summary: "Learn about pricing, refund windows, and how to download invoices.",
+      body:
+        "All paid courses come with a 14-day refund window. You can view invoices and request refunds from your Purchase History.",
+      isPopular: true,
+      views: 2890,
+    },
+    {
+      slug: "certificates-explained",
+      title: "Certificates & Credentials",
+      category: "Certificates",
+      summary: "Everything about earning, sharing, and verifying certificates.",
+      body: "Certificates are issued automatically when you complete 100% of a course.",
+      isPopular: true,
+      views: 1780,
+    },
+    {
+      slug: "download-mobile-app",
+      title: "Using the Excelling Mobile App",
+      category: "Mobile",
+      summary: "Download, offline downloads, and continuous playback across devices.",
+      body: "Our mobile app is available on iOS and Android. You can download lessons for offline viewing.",
+      views: 940,
+    },
+    {
+      slug: "password-security",
+      title: "Managing Password & Account Security",
+      category: "Account",
+      summary: "Change your password, enable 2FA, and secure your account.",
+      body: "Keep your account secure by enabling two-factor authentication and rotating passwords regularly.",
+      views: 650,
+    },
+  ];
+
+  for (const a of helpArticles) {
+    await prisma.helpArticle.upsert({
+      where: { slug: a.slug },
+      update: a,
+      create: a,
+    });
+  }
+}
+
 async function upsertSettings() {
   const defaults = [
     { category: "general", key: "general.siteName", label: "Site Name", value: "Excilling LMS" },
@@ -930,6 +1199,9 @@ async function main() {
 
   console.log("Seeding teacher courses, curriculum, reviews, Q&A, payouts...");
   await seedTeacherContent();
+
+  console.log("Seeding student content (profile, enrollments, wishlist, certificates, help)...");
+  await seedStudentContent();
 
   console.log("✓ Seed complete");
 }

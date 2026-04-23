@@ -16,8 +16,12 @@ const envSchema = z.object({
   SEED_TEACHER_EMAIL: z.string().email().default("teacher@excilling.lms"),
   SEED_TEACHER_PASSWORD: z.string().default("teacher12345"),
   SEED_TEACHER_NAME: z.string().default("Dr. Sarah Thompson"),
+  SEED_STUDENT_EMAIL: z.string().email().default("student@excilling.lms"),
+  SEED_STUDENT_PASSWORD: z.string().default("student12345"),
+  SEED_STUDENT_NAME: z.string().default("Alex Rivers"),
   WEB_ORIGIN: z.string().default("http://localhost:3001"),
   TEACHER_WEB_ORIGIN: z.string().default("http://localhost:3002"),
+  STUDENT_WEB_ORIGIN: z.string().default("http://localhost:3003"),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

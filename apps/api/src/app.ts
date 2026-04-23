@@ -28,6 +28,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     origin: [
       env.WEB_ORIGIN,
       env.TEACHER_WEB_ORIGIN,
+      env.STUDENT_WEB_ORIGIN,
       "http://localhost:3001",
       "http://localhost:3002",
       "http://localhost:3003",

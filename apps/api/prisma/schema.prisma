@@ -135,6 +135,25 @@ enum CourseEditorStep {
   REVIEW
 }
 
+enum PurchaseStatus {
+  COMPLETED
+  REFUNDED
+  FAILED
+  PENDING
+}
+
+enum SubscriptionTier {
+  FREE
+  PREMIUM
+  PRO
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
 // ---------------------------------------------------------------
 // Users & Auth
 // ---------------------------------------------------------------
@@ -176,12 +195,31 @@ model StudentProfile {
   headline       String?
   totalXP        Int      @default(0)
   totalSpentCents Int     @default(0)
+  streakDays     Int      @default(0)
+  longestStreak  Int      @default(0)
+  lastActivityDate DateTime?
+  weeklyXP       Int      @default(0)
+  weeklyGoalXP   Int      @default(500)
+  timezone       String?
+  language       String   @default("en")
+  subscriptionTier SubscriptionTier @default(FREE)
+  subscriptionRenewsAt DateTime?
+  marketingEmails Boolean @default(true)
+  productUpdates  Boolean @default(true)
+  weeklyDigest    Boolean @default(true)
+  pushAnnouncements Boolean @default(true)
   joinedAt       DateTime @default(now())
 
-  enrollments Enrollment[]
-  purchases   Purchase[]
-  activities  ActivityEvent[]
-  reviews     Review[]
+  enrollments     Enrollment[]
+  purchases       Purchase[]
+  activities      ActivityEvent[]
+  reviews         Review[]
+  wishlistItems   WishlistItem[]
+  lessonProgress  LessonProgress[]
+  certificates    Certificate[]
+  paymentMethods  PaymentMethod[]
+  supportTickets  SupportTicket[]
+  qnaVotes        QnAThreadVote[]
 
   @@index([userId])
 }
@@ -291,12 +329,15 @@ model Course {
   description   String?
   thumbnailUrl  String?
   iconName      String?
+  level         String           @default("FOUNDATION")
+  language      String           @default("en")
   priceCents    Int              @default(0)
   status        CourseStatus     @default(DRAFT)
   editorStep    CourseEditorStep @default(BASICS)
   priority      CoursePriority   @default(NORMAL)
   compliance    ComplianceStatus @default(OK)
   isFeatured    Boolean          @default(false)
+  isBestseller  Boolean          @default(false)
   totalModules  Int              @default(0)
   totalHours    Float            @default(0)
   totalStudents Int              @default(0)
@@ -323,6 +364,8 @@ model Course {
   flags         CourseFlag[]
   announcements CourseAnnouncement[]
   qnaThreads    QnAThread[]
+  wishlistItems WishlistItem[]
+  certificates  Certificate[]
 
   @@index([status])
   @@index([categoryId])
@@ -355,10 +398,14 @@ model CourseLesson {
   publishedAt  DateTime?
   body         Json?
   videoUrl     String?
+  resourceUrl  String?
+  captionsUrl  String?
+  isPreview    Boolean    @default(false)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  module CourseModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module    CourseModule     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress  LessonProgress[]
 
   @@index([moduleId])
 }
@@ -408,6 +455,7 @@ model Enrollment {
   totalUnits      Int              @default(0)
   status          EnrollmentStatus @default(ACTIVE)
   lastAccessedAt  DateTime?
+  completedAt     DateTime?
   createdAt       DateTime         @default(now())
 
   student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -418,21 +466,27 @@ model Enrollment {
 }
 
 model Purchase {
-  id            String   @id @default(cuid())
+  id            String          @id @default(cuid())
   studentId     String
   courseId      String?
   productName   String
-  transactionId String   @unique
+  transactionId String          @unique
   amountCents   Int
-  currency      String   @default("USD")
+  currency      String          @default("USD")
   receiptUrl    String?
-  createdAt     DateTime @default(now())
+  invoiceNumber String?         @unique
+  status        PurchaseStatus  @default(COMPLETED)
+  paymentBrand  String?
+  paymentLast4  String?
+  refundedAt    DateTime?
+  createdAt     DateTime        @default(now())
 
   student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   course  Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
   @@index([studentId])
   @@index([courseId])
+  @@index([status])
 }
 
 model Payout {
@@ -578,13 +632,29 @@ model QnAThread {
   status         QnAStatus @default(OPEN)
   lastActivityAt DateTime  @default(now())
   moduleHint     String?
+  isPinned       Boolean   @default(false)
+  views          Int       @default(0)
+  votes          Int       @default(0)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  messages QnAMessage[]
+  messages    QnAMessage[]
+  voteRecords QnAThreadVote[]
 
   @@index([courseId])
   @@index([status])
+}
+
+model QnAThreadVote {
+  threadId  String
+  studentId String
+  createdAt DateTime @default(now())
+
+  thread  QnAThread      @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, studentId])
+  @@index([studentId])
 }
 
 model QnAMessage {
@@ -595,7 +665,108 @@ model QnAMessage {
   authorKind UserKind  @default(STUDENT)
   body       String
   attachments Json?
+  isAccepted Boolean   @default(false)
   createdAt  DateTime  @default(now())
 
   @@index([threadId])
+}
+
+// ---------------------------------------------------------------
+// Student: Wishlist, Progress, Certificates, Billing, Help
+// ---------------------------------------------------------------
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  studentId String
+  courseId  String
+  addedAt   DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseId])
+  @@index([courseId])
+}
+
+model LessonProgress {
+  id              String    @id @default(cuid())
+  studentId       String
+  lessonId        String
+  percentWatched  Int       @default(0)
+  lastPositionSec Int       @default(0)
+  completedAt     DateTime?
+  startedAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson  CourseLesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+  @@index([lessonId])
+}
+
+model Certificate {
+  id                 String   @id @default(cuid())
+  studentId          String
+  courseId           String
+  certificateNumber  String   @unique
+  title              String
+  issuedAt           DateTime @default(now())
+  skills             Json?
+  pdfUrl             String?
+  shareUrl           String?
+  credentialHash     String?
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseId])
+  @@index([courseId])
+}
+
+model PaymentMethod {
+  id         String   @id @default(cuid())
+  studentId  String
+  brand      String
+  last4      String
+  expMonth   Int
+  expYear    Int
+  holderName String?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+model HelpArticle {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  category  String
+  summary   String?
+  body      String
+  views     Int      @default(0)
+  isPopular Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+}
+
+model SupportTicket {
+  id         String              @id @default(cuid())
+  studentId  String
+  subject    String
+  body       String
+  status     SupportTicketStatus @default(OPEN)
+  category   String?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([status])
 }
