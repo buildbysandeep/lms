@@ -2,7 +2,6 @@ import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import {
   ArrowRight,
-  Award,
   BookOpen,
   GraduationCap,
   Sparkles,
@@ -13,19 +12,66 @@ import {
 
 export const dynamic = "force-dynamic";
 
-type MarketingData = {
+type MarketingApiResponse = {
   stats: {
-    totalCourses: number;
-    totalStudents: number;
-    totalInstructors: number;
-    totalCertificates: number;
+    trustedBy: number;
+    courseCount: number;
+    averageRating: number;
+    expertCount: number;
   };
   categories: Array<{
     id: string;
     name: string;
     slug: string;
     iconName: string | null;
-    colorHex: string | null;
+    trending?: boolean;
+    courseCount: number;
+  }>;
+  featured: Array<{
+    id: string;
+    slug: string;
+    title: string;
+    subtitle: string | null;
+    thumbnailUrl: string | null;
+    priceCents: number;
+    avgRating: number;
+    totalStudents: number;
+    totalHours: number;
+    level: string | null;
+    instructor: { name: string; avatarUrl: string | null } | null;
+    category: { name: string } | null;
+  }>;
+  testimonials: Array<{
+    id: string;
+    studentName: string;
+    studentAvatar: string | null;
+    rating: number;
+    comment: string;
+    courseTitle: string;
+  }>;
+  instructors: Array<{
+    id: string;
+    name: string;
+    avatarUrl: string | null;
+    headline: string | null;
+    rating: number;
+    courseCount: number;
+  }>;
+};
+
+type MarketingData = {
+  stats: {
+    totalCourses: number;
+    totalStudents: number;
+    totalExperts: number;
+    averageRating: number;
+  };
+  categories: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    iconName: string | null;
+    colorHex: string;
     courseCount: number;
   }>;
   featuredCourses: Array<{
@@ -55,24 +101,72 @@ type MarketingData = {
     avatarUrl: string | null;
     headline: string | null;
     rating: number;
-    totalStudents: number;
+    courseCount: number;
   }>;
 };
 
+const CATEGORY_COLORS = ["#004ac6", "#6d28d9", "#0f766e", "#c2410c", "#be123c", "#1d4ed8"];
+
 export default async function MarketingHome() {
-  let data: MarketingData | null = null;
+  let data: MarketingApiResponse | null = null;
   try {
-    data = await apiGet<MarketingData>("/api/student/marketing/home");
+    data = await apiGet<MarketingApiResponse>("/api/student/marketing/home");
   } catch {
     data = null;
   }
-  const d = data ?? {
-    stats: { totalCourses: 0, totalStudents: 0, totalInstructors: 0, totalCertificates: 0 },
-    categories: [],
-    featuredCourses: [],
-    testimonials: [],
-    topInstructors: [],
-  };
+  const d: MarketingData = data
+    ? {
+        stats: {
+          totalCourses: Number(data.stats.courseCount ?? 0),
+          totalStudents: Number(data.stats.trustedBy ?? 0),
+          totalExperts: Number(data.stats.expertCount ?? 0),
+          averageRating: Number(data.stats.averageRating ?? 0),
+        },
+        categories: data.categories.map((category, index) => ({
+          id: category.id,
+          name: category.name,
+          slug: category.slug,
+          iconName: category.iconName,
+          colorHex: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+          courseCount: Number(category.courseCount ?? 0),
+        })),
+        featuredCourses: data.featured.map((course) => ({
+          id: course.id,
+          slug: course.slug,
+          title: course.title,
+          subtitle: course.subtitle,
+          thumbnailUrl: course.thumbnailUrl,
+          priceCents: Number(course.priceCents ?? 0),
+          avgRating: Number(course.avgRating ?? 0),
+          totalStudents: Number(course.totalStudents ?? 0),
+          totalHours: Number(course.totalHours ?? 0),
+          level: course.level,
+          instructor: course.instructor,
+          category: course.category ? { name: course.category.name } : null,
+        })),
+        testimonials: data.testimonials.map((testimonial) => ({
+          name: testimonial.studentName,
+          avatarUrl: testimonial.studentAvatar,
+          rating: Number(testimonial.rating ?? 0),
+          comment: testimonial.comment,
+          courseTitle: testimonial.courseTitle,
+        })),
+        topInstructors: data.instructors.map((instructor) => ({
+          id: instructor.id,
+          name: instructor.name,
+          avatarUrl: instructor.avatarUrl,
+          headline: instructor.headline,
+          rating: Number(instructor.rating ?? 0),
+          courseCount: Number(instructor.courseCount ?? 0),
+        })),
+      }
+    : {
+        stats: { totalCourses: 0, totalStudents: 0, totalExperts: 0, averageRating: 0 },
+        categories: [],
+        featuredCourses: [],
+        testimonials: [],
+        topInstructors: [],
+      };
 
   return (
     <>
@@ -113,13 +207,13 @@ export default async function MarketingHome() {
               {[
                 { Icon: BookOpen, label: "Courses", value: d.stats.totalCourses },
                 { Icon: Users, label: "Learners", value: d.stats.totalStudents },
-                { Icon: GraduationCap, label: "Instructors", value: d.stats.totalInstructors },
-                { Icon: Award, label: "Certificates", value: d.stats.totalCertificates },
+                { Icon: GraduationCap, label: "Experts", value: d.stats.totalExperts },
+                { Icon: Star, label: "Avg. Rating", value: d.stats.averageRating.toFixed(1) },
               ].map((s) => (
                 <div key={s.label}>
                   <s.Icon className="mb-1 h-4 w-4 text-primary" />
                   <p className="font-headline text-2xl font-extrabold text-on-surface">
-                    {s.value.toLocaleString()}
+                    {typeof s.value === "number" ? s.value.toLocaleString() : s.value}
                   </p>
                   <p className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
                     {s.label}
@@ -278,7 +372,7 @@ export default async function MarketingHome() {
                     <span className="flex items-center gap-1">
                       <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {t.rating.toFixed(1)}
                     </span>
-                    <span>{t.totalStudents.toLocaleString()} students</span>
+                    <span>{t.courseCount.toLocaleString()} courses</span>
                   </div>
                 </div>
               ))}
