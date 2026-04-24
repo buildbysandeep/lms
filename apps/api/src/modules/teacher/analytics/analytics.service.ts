@@ -80,24 +80,26 @@ export async function getCourseAnalytics(
     });
   }
 
-  const landing = totalEnrollments * 3 + 400;
-  const firstLesson = Math.floor(totalEnrollments * 0.82);
+  const engagedStudents = await prisma.lessonProgress.groupBy({
+    by: ["studentId"],
+    where: {
+      lesson: { module: { courseId } },
+      OR: [{ percentWatched: { gt: 0 } }, { completedAt: { not: null } }],
+    },
+  });
+  const engagedCount = engagedStudents.length;
+
   const funnel = [
-    { step: "Course Landing", count: landing, pct: 100 },
+    { step: "Enrolled", count: totalEnrollments, pct: totalEnrollments ? 100 : 0 },
     {
-      step: "Enrollment",
-      count: totalEnrollments,
-      pct: landing ? +(100 * totalEnrollments / landing).toFixed(1) : 0,
+      step: "Engaged (lesson activity)",
+      count: engagedCount,
+      pct: totalEnrollments ? +(100 * (engagedCount / totalEnrollments)).toFixed(1) : 0,
     },
     {
-      step: "First Lesson",
-      count: firstLesson,
-      pct: landing ? +(100 * firstLesson / landing).toFixed(1) : 0,
-    },
-    {
-      step: "Completed Course",
+      step: "Completed course",
       count: completed,
-      pct: landing ? +(100 * completed / landing).toFixed(1) : 0,
+      pct: totalEnrollments ? +(100 * (completed / totalEnrollments)).toFixed(1) : 0,
     },
   ];
 
@@ -107,13 +109,23 @@ export async function getCourseAnalytics(
     orderBy: { createdAt: "asc" },
     include: { module: { select: { title: true } } },
   });
-  const topLessons = lessons.map((l, i) => ({
-    id: l.id,
-    title: l.title,
-    moduleTitle: l.module.title,
-    engagement: Math.max(45, 95 - i * 7),
-    rating: +(4.4 + Math.random() * 0.5).toFixed(1),
-  }));
+  const topLessons = await Promise.all(
+    lessons.map(async (l) => {
+      const completions = await prisma.lessonProgress.count({
+        where: { lessonId: l.id, completedAt: { not: null } },
+      });
+      const pct = totalEnrollments
+        ? Math.min(100, Math.round((completions / totalEnrollments) * 1000) / 10)
+        : 0;
+      return {
+        id: l.id,
+        title: l.title,
+        moduleTitle: l.module.title,
+        engagement: pct,
+        rating: course?.avgRating ?? 0,
+      };
+    }),
+  );
 
   const engagement = await prisma.enrollment.findMany({
     where: { courseId },

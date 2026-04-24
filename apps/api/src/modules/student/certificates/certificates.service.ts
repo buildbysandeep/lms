@@ -1,5 +1,6 @@
 import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
+import { buildCertificatePdf } from "../../../lib/certificate-pdf.js";
 
 export async function list(studentId: string) {
   const certs = await prisma.certificate.findMany({
@@ -61,4 +62,14 @@ export async function get(studentId: string, id: string) {
   });
   if (!cert || cert.studentId !== studentId) throw notFound("Certificate not found");
   return cert;
+}
+
+export async function getPdfBuffer(studentId: string, id: string) {
+  const cert = await get(studentId, id);
+  return buildCertificatePdf({
+    recipientName: cert.student.user.name,
+    courseTitle: cert.course.title,
+    certificateNumber: cert.certificateNumber,
+    issuedAt: cert.issuedAt,
+  });
 }

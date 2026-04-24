@@ -1,6 +1,45 @@
 import { prisma } from "../../../lib/prisma.js";
 import { badRequest, forbidden, notFound } from "../../../lib/errors.js";
 import dayjs from "dayjs";
+import { env } from "../../../env.js";
+import { signMediaUrl } from "../../../lib/signed-media.js";
+import type { Prisma } from "@prisma/client";
+
+type QuizBody = {
+  passThresholdPct?: number;
+  questions?: Array<{ id: string; prompt: string; choices: string[]; correctIndex: number }>;
+};
+
+async function awardCertificate(studentId: string, courseId: string) {
+  const existing = await prisma.certificate.findUnique({
+    where: { studentId_courseId: { studentId, courseId } },
+  });
+  if (existing) return;
+
+  const course = await prisma.course.findUnique({ where: { id: courseId } });
+  if (!course) return;
+
+  const certificateNumber = `EX-${dayjs().format("YYYY")}-${Math.floor(Math.random() * 100000)
+    .toString()
+    .padStart(5, "0")}`;
+
+  const cert = await prisma.certificate.create({
+    data: {
+      studentId,
+      courseId,
+      certificateNumber,
+      title: course.title,
+      skills: [],
+    },
+  });
+  const base = env.API_PUBLIC_URL.replace(/\/$/, "");
+  const shareUrl = `${base}/api/public/certificates/verify?number=${encodeURIComponent(certificateNumber)}`;
+  const pdfUrl = `${base}/api/student/certificates/${cert.id}/pdf`;
+  await prisma.certificate.update({
+    where: { id: cert.id },
+    data: { shareUrl, pdfUrl },
+  });
+}
 
 export async function getLesson(studentId: string, lessonId: string) {
   const lesson = await prisma.courseLesson.findUnique({
@@ -55,9 +94,11 @@ export async function getLesson(studentId: string, lessonId: string) {
       id: lesson.id,
       title: lesson.title,
       description: lesson.description,
-      videoUrl: lesson.videoUrl,
+      videoUrl: lesson.videoUrl ? signMediaUrl(lesson.videoUrl, lesson.id, studentId) : null,
       resourceUrl: lesson.resourceUrl,
-      captionsUrl: lesson.captionsUrl,
+      captionsUrl: lesson.captionsUrl
+        ? signMediaUrl(lesson.captionsUrl, lesson.id, studentId)
+        : null,
       durationMins: lesson.durationMins,
       lessonType: lesson.lessonType,
       body: lesson.body,
@@ -176,19 +217,7 @@ export async function updateProgress(studentId: string, lessonId: string, input:
     // Award certificate if course now complete
     if (newProgressPct >= 100) {
       const course = await prisma.course.findUnique({ where: { id: courseId } });
-      await prisma.certificate.upsert({
-        where: { studentId_courseId: { studentId, courseId } },
-        update: {},
-        create: {
-          studentId,
-          courseId,
-          certificateNumber: `EX-${dayjs().format("YYYY")}-${Math.floor(Math.random() * 100000)
-            .toString()
-            .padStart(5, "0")}`,
-          title: course?.title ?? "Course",
-          skills: course?.description ? [] : [],
-        },
-      });
+      await awardCertificate(studentId, courseId);
       await prisma.activityEvent.create({
         data: {
           studentId,
@@ -240,6 +269,55 @@ async function bumpStreakAndXp(
       metadata: { courseId, xp } as never,
     },
   });
+}
+
+export async function submitQuiz(studentId: string, lessonId: string, answers: number[]) {
+  const lesson = await prisma.courseLesson.findUnique({
+    where: { id: lessonId },
+    include: { module: { select: { courseId: true } } },
+  });
+  if (!lesson) throw notFound("Lesson not found");
+  if (lesson.lessonType !== "QUIZ") throw badRequest("Not a quiz lesson");
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { studentId_courseId: { studentId, courseId: lesson.module.courseId } },
+  });
+  if (!enrollment) throw forbidden("You must be enrolled");
+
+  const raw = lesson.body as QuizBody | null;
+  const questions = raw?.questions ?? [];
+  if (!questions.length) throw badRequest("Quiz is not configured for this lesson");
+
+  let correct = 0;
+  for (let i = 0; i < questions.length; i++) {
+    const q = questions[i]!;
+    if (answers[i] === q.correctIndex) correct++;
+  }
+  const scorePct = Math.round((correct / questions.length) * 100);
+  const threshold = raw?.passThresholdPct ?? 70;
+  const passed = scorePct >= threshold;
+
+  await prisma.quizAttempt.upsert({
+    where: { studentId_lessonId: { studentId, lessonId } },
+    create: {
+      studentId,
+      lessonId,
+      scorePct,
+      passed,
+      answers: answers as unknown as Prisma.InputJsonValue,
+    },
+    update: {
+      scorePct,
+      passed,
+      answers: answers as unknown as Prisma.InputJsonValue,
+    },
+  });
+
+  if (!passed) {
+    return { passed: false as const, scorePct, requiredPct: threshold };
+  }
+
+  return updateProgress(studentId, lessonId, { completed: true, percentWatched: 100 });
 }
 
 export async function resume(studentId: string, courseId: string) {

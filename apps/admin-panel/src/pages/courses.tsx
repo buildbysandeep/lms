@@ -1,4 +1,4 @@
-import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   BookOpen, Flag, Search, Star, Sparkles, EyeOff, Eye, Trash2, Download, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Avatar, AvatarFallback, AvatarImage, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
+import { useState, useEffect } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { useRouter } from "next/router"; import {   BookOpen, Flag, Search, Star, Sparkles, EyeOff, Eye, Trash2, Download, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Avatar, AvatarFallback, AvatarImage, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatCard, StatusBadge } from "./students";
 import { initials } from "@/lib/utils";
 
@@ -23,7 +23,12 @@ type CoursesResponse = ListResponse<CourseRow> & {
 
 export function CoursesPage() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [search, setSearch] = useState("");
+  useEffect(() => {
+    const s = router.query.search;
+    if (typeof s === "string" && s) setSearch(s);
+  }, [router.query.search]);
   const [status, setStatus] = useState("all");
   const [compliance, setCompliance] = useState("all");
   const [page, setPage] = useState(1);

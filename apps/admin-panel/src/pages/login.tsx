@@ -7,12 +7,14 @@ import { Button } from "@lms/ui";
 import { extractMessage } from "@/lib/api";
 
 export function LoginPage() {
-  const { login, user } = useAuth();
+  const { login, completeTwoFactor, user } = useAuth();
   const router = useRouter();
   const from = typeof router.query.from === "string" ? router.query.from : "/dashboard";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const [tempToken, setTempToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,10 +31,19 @@ export function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await login(email, password);
-      await router.replace(from);
+      if (tempToken) {
+        await completeTwoFactor(tempToken, totp.replace(/\s/g, ""));
+        await router.replace(from);
+      } else {
+        await login(email, password);
+        await router.replace(from);
+      }
     } catch (err) {
-      setError(extractMessage(err));
+      if (err instanceof Error && err.message === "NEEDS_2FA") {
+        setTempToken((err as Error & { tempToken: string }).tempToken);
+      } else {
+        setError(extractMessage(err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -118,6 +129,23 @@ export function LoginPage() {
             </div>
           </div>
 
+          {tempToken ? (
+            <div className="space-y-2">
+              <label className="block font-headline text-sm font-bold text-on-surface" htmlFor="totp">
+                Authenticator code
+              </label>
+              <input
+                id="totp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={totp}
+                onChange={(e) => setTotp(e.target.value)}
+                placeholder="6-digit code"
+                className="h-14 w-full rounded-lg border-none bg-surface-container-highest/50 px-4 text-sm transition-all placeholder:text-outline focus:bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+          ) : null}
+
           {error ? (
             <div className="rounded-lg border border-error/40 bg-error-container/60 px-3 py-2 text-sm text-on-error-container">
               {error}
@@ -125,7 +153,7 @@ export function LoginPage() {
           ) : null}
 
           <Button type="submit" disabled={submitting} size="xl" className="w-full">
-            {submitting ? "Verifying..." : "Access Admin Portal"}
+            {submitting ? "Verifying..." : tempToken ? "Verify & sign in" : "Access Admin Portal"}
             {!submitting ? <ArrowRight className="h-4 w-4" /> : null}
           </Button>
 

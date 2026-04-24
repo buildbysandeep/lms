@@ -1,4 +1,4 @@
-import { brand } from "./brand.js";
+import { brand } from "./brand";
 
 export const studentRootMetadata = {
   title: brand.panels.student.browserTitle,

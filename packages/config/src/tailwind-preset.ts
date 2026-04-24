@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
-import { tailwindColors } from "./colors.js";
-import { fontRoles } from "./fonts.js";
+import { tailwindColors } from "./colors";
+import { fontRoles } from "./fonts";
 
 export const lmsTailwindPreset: Partial<Config> = {
   darkMode: "class",

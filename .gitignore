@@ -16,3 +16,6 @@ apps/*/.env
 screens
 .next
 tsconfig.tsbuildinfo
+
+.cursor
+.github

@@ -1,14 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, CreditCard, Plus, Star, Trash2 } from "lucide-react";
-import {
-  addPaymentMethodAction,
-  removePaymentMethodAction,
-  setDefaultPaymentMethodAction,
-  setSubscriptionAction,
-} from "./actions";
+import { CheckCircle2, CreditCard, Star, Trash2 } from "lucide-react";
+import { removePaymentMethodAction, setDefaultPaymentMethodAction, setSubscriptionAction } from "./actions";
 
 type PaymentMethod = {
   id: string;
@@ -54,7 +49,6 @@ export function BillingSection({
   subscription: Subscription;
 }) {
   const [pending, start] = useTransition();
-  const [showAdd, setShowAdd] = useState(false);
 
   return (
     <div className="space-y-8">
@@ -119,86 +113,18 @@ export function BillingSection({
       </section>
 
       <section>
-        <header className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="font-headline text-xl font-extrabold">Payment methods</h3>
-            <p className="text-sm text-on-surface-variant">
-              Securely manage your saved cards for upgrades and purchases.
-            </p>
-          </div>
-          <button
-            onClick={() => setShowAdd((s) => !s)}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-bold text-on-primary"
-          >
-            <Plus className="h-4 w-4" /> Add card
-          </button>
+        <header className="mb-4">
+          <h3 className="font-headline text-xl font-extrabold">Payment methods</h3>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            Card details are entered on the secure payment page when you enroll in a paid course. This app does not
+            collect or store full card numbers (PCI).
+          </p>
         </header>
-
-        {showAdd && (
-          <form
-            action={(fd) =>
-              start(async () => {
-                const res = await addPaymentMethodAction(fd);
-                if ("error" in res) toast.error(res.error);
-                else {
-                  toast.success("Card added");
-                  setShowAdd(false);
-                }
-              })
-            }
-            className="surface-card mb-4 grid gap-3 p-5 md:grid-cols-5"
-          >
-            <input
-              name="brand"
-              placeholder="Brand (Visa)"
-              defaultValue="Visa"
-              className="rounded-xl bg-surface-container-highest px-3 py-2 text-sm"
-              required
-            />
-            <input
-              name="last4"
-              placeholder="Last 4"
-              maxLength={4}
-              className="rounded-xl bg-surface-container-highest px-3 py-2 text-sm"
-              required
-            />
-            <input
-              name="expMonth"
-              type="number"
-              placeholder="MM"
-              min={1}
-              max={12}
-              className="rounded-xl bg-surface-container-highest px-3 py-2 text-sm"
-              required
-            />
-            <input
-              name="expYear"
-              type="number"
-              placeholder="YYYY"
-              min={2024}
-              max={2099}
-              className="rounded-xl bg-surface-container-highest px-3 py-2 text-sm"
-              required
-            />
-            <input
-              name="holderName"
-              placeholder="Name on card"
-              className="rounded-xl bg-surface-container-highest px-3 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              disabled={pending}
-              className="soul-gradient md:col-span-5 rounded-full py-2 text-sm font-bold text-white disabled:opacity-60"
-            >
-              {pending ? "Adding…" : "Add payment method"}
-            </button>
-          </form>
-        )}
 
         {paymentMethods.length === 0 ? (
           <div className="surface-card p-8 text-center text-sm text-on-surface-variant">
             <CreditCard className="mx-auto mb-2 h-8 w-8 text-primary" />
-            No saved cards yet.
+            No legacy saved methods on file. Use checkout when enrolling.
           </div>
         ) : (
           <ul className="space-y-2">

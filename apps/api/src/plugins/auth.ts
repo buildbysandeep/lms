@@ -11,11 +11,13 @@ declare module "@fastify/jwt" {
       sub: string;
       kind: "ADMIN" | "TEACHER" | "STUDENT";
       roleSlug?: string | null;
+      pending2fa?: boolean;
     };
     user: {
       sub: string;
       kind: "ADMIN" | "TEACHER" | "STUDENT";
       roleSlug?: string | null;
+      pending2fa?: boolean;
     };
   }
 }
@@ -57,6 +59,9 @@ export default fp(async (app) => {
     }
 
     const payload = request.user;
+    if (payload.pending2fa) {
+      throw unauthorized("Complete two-factor authentication");
+    }
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
       include: {

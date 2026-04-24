@@ -4,7 +4,10 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { CheckCircle2, PlayCircle, FileText, Download, ArrowLeft, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
-import { updateProgressAction } from "./actions";
+import { submitQuizAction, updateProgressAction } from "./actions";
+
+type QuizQuestion = { id: string; prompt: string; choices: string[]; correctIndex: number };
+type QuizBody = { passThresholdPct?: number; questions: QuizQuestion[] };
 
 type Lesson = {
   id: string;
@@ -15,8 +18,15 @@ type Lesson = {
   captionsUrl: string | null;
   durationMins: number;
   lessonType: string;
-  body: string | null;
+  body: unknown;
 };
+
+function parseQuizBody(body: unknown): QuizBody | null {
+  if (!body || typeof body !== "object") return null;
+  const o = body as QuizBody;
+  if (!Array.isArray(o.questions) || o.questions.length === 0) return null;
+  return o;
+}
 
 type OutlineLesson = {
   id: string;
@@ -49,11 +59,23 @@ export function LessonPlayer({
   const [completed, setCompleted] = useState(!!progress?.completedAt);
   const [percent, setPercent] = useState(progress?.percentWatched ?? 0);
   const [pending, start] = useTransition();
+  const quiz = lesson.lessonType === "QUIZ" ? parseQuizBody(lesson.body) : null;
+  const [quizAnswers, setQuizAnswers] = useState<number[]>(() =>
+    quiz ? quiz.questions.map(() => 0) : [],
+  );
+  const [quizResult, setQuizResult] = useState<{ scorePct: number; requiredPct: number } | null>(null);
 
   useEffect(() => {
     setCompleted(!!progress?.completedAt);
     setPercent(progress?.percentWatched ?? 0);
   }, [progress, lesson.id]);
+
+  useEffect(() => {
+    if (quiz) {
+      setQuizAnswers(quiz.questions.map(() => 0));
+      setQuizResult(null);
+    }
+  }, [lesson.id, quiz?.questions.length]);
 
   function markCompleted() {
     start(async () => {
@@ -98,6 +120,74 @@ export function LessonPlayer({
                 }
               }}
             />
+          ) : quiz ? (
+            <div className="surface-card text-on-surface max-h-[520px] overflow-auto p-6">
+              <h3 className="font-headline text-lg font-extrabold">Quiz</h3>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                Pass score: {quiz.passThresholdPct ?? 70}% · Select the best answer for each question.
+              </p>
+              <ul className="mt-4 space-y-6">
+                {quiz.questions.map((q, qi) => (
+                  <li key={q.id} className="rounded-2xl border border-outline-variant/40 p-4">
+                    <p className="font-semibold">
+                      {qi + 1}. {q.prompt}
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      {q.choices.map((c, ci) => (
+                        <label
+                          key={ci}
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 hover:bg-surface-container-high"
+                        >
+                          <input
+                            type="radio"
+                            name={`q-${q.id}`}
+                            checked={quizAnswers[qi] === ci}
+                            onChange={() =>
+                              setQuizAnswers((prev) => {
+                                const next = [...prev];
+                                next[qi] = ci;
+                                return next;
+                              })
+                            }
+                          />
+                          <span className="text-sm">{c}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {quizResult ? (
+                <p className="mt-4 text-sm font-bold text-amber-700">
+                  Score {quizResult.scorePct}% — need {quizResult.requiredPct}% to pass. Try again.
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={pending || completed}
+                onClick={() =>
+                  start(async () => {
+                    try {
+                      const res = await submitQuizAction(lesson.id, quizAnswers);
+                      if ("passed" in res && res.passed === false) {
+                        setQuizResult({ scorePct: res.scorePct, requiredPct: res.requiredPct });
+                        toast.error(`Need ${res.requiredPct}% to pass`);
+                        return;
+                      }
+                      setCompleted(true);
+                      setPercent(100);
+                      setQuizResult(null);
+                      toast.success("Quiz passed · lesson complete");
+                    } catch (e) {
+                      toast.error(e instanceof Error ? e.message : "Quiz submit failed");
+                    }
+                  })
+                }
+                className="soul-gradient mt-4 w-full rounded-full py-3 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {pending ? "Submitting…" : completed ? "Completed" : "Submit quiz"}
+              </button>
+            </div>
           ) : (
             <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-primary to-primary-container text-white">
               <div className="text-center">
@@ -125,11 +215,11 @@ export function LessonPlayer({
           )}
         </div>
 
-        {lesson.body && (
+        {lesson.body != null && lesson.lessonType !== "QUIZ" && (
           <div className="surface-card p-6">
             <h3 className="mb-3 font-headline text-base font-extrabold">Lesson notes</h3>
             <div className="prose prose-sm max-w-none text-on-surface-variant whitespace-pre-line">
-              {lesson.body}
+              {typeof lesson.body === "string" ? lesson.body : JSON.stringify(lesson.body, null, 2)}
             </div>
           </div>
         )}

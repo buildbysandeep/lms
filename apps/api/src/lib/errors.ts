@@ -10,3 +10,5 @@ export const unauthorized = (message = "Unauthorized") => new HttpError(401, mes
 export const forbidden = (message = "Forbidden") => new HttpError(403, message, "FORBIDDEN");
 export const notFound = (message = "Not found") => new HttpError(404, message, "NOT_FOUND");
 export const conflict = (message = "Conflict") => new HttpError(409, message, "CONFLICT");
+export const tooManyRequests = (message = "Too many requests") =>
+  new HttpError(429, message, "RATE_LIMIT");

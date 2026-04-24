@@ -1,4 +1,4 @@
-import { brandGradients } from "./colors.js";
+import { brandGradients } from "./colors";
 
 export const brand = {
   legalName: "Excilling LMS",

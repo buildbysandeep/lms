@@ -1177,6 +1177,11 @@ async function upsertSettings() {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PRISMA_SEED !== "true") {
+    console.error("Refusing prisma seed in production (set ALLOW_PRISMA_SEED=true to override).");
+    process.exit(1);
+  }
+
   console.log("Seeding roles & permissions...");
   await upsertPermissions();
   await upsertRoles();

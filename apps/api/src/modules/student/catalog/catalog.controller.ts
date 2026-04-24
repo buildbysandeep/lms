@@ -49,6 +49,9 @@ export async function getCourseBySlug(request: FastifyRequest) {
 export async function enroll(request: FastifyRequest) {
   const { id } = request.params as { id: string };
   const studentId = request.currentUser!.studentProfileId!;
-  const enrollment = await service.enroll(studentId, id);
-  return { enrollment };
+  const result = await service.enroll(studentId, id);
+  if (result.kind === "checkout") {
+    return { paymentRequired: true, paymentUrl: result.paymentUrl };
+  }
+  return { enrollment: result.enrollment };
 }

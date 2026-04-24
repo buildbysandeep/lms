@@ -6,4 +6,5 @@ export async function studentLessonsRoutes(app: FastifyInstance) {
   app.get("/resume/:courseId", (req) => controller.resume(req));
   app.get("/:id", (req) => controller.getLesson(req));
   app.post("/:id/progress", (req) => controller.updateProgress(req));
+  app.post("/:id/quiz", (req) => controller.submitQuiz(req));
 }

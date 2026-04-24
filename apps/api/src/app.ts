@@ -8,6 +8,8 @@ import { env } from "./env.js";
 import { HttpError } from "./lib/errors.js";
 import authPlugin from "./plugins/auth.js";
 import { registerRoutes } from "./routes/index.js";
+import { redis } from "./lib/redis.js";
+import { tooManyRequests } from "./lib/errors.js";
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -36,10 +38,23 @@ export async function buildApp(): Promise<FastifyInstance> {
     credentials: true,
   });
   await app.register(cookie);
-  await app.register(rateLimit, {
-    max: 300,
-    timeWindow: "1 minute",
-  });
+
+  const useRedisRl = Boolean(env.REDIS_REST_URL && env.REDIS_REST_TOKEN);
+  if (useRedisRl) {
+    app.addHook("onRequest", async (request) => {
+      const ip = request.ip;
+      const bucket = Math.floor(Date.now() / 60_000);
+      const key = `rl:${ip}:${bucket}`;
+      const n = await redis.incr(key);
+      if (n === 1) await redis.expire(key, 120);
+      if (n > 300) throw tooManyRequests();
+    });
+  } else {
+    await app.register(rateLimit, {
+      max: 300,
+      timeWindow: "1 minute",
+    });
+  }
 
   await app.register(authPlugin);
 

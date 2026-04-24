@@ -1,6 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import * as service from "./settings.service.js";
+import { badRequest } from "../../../lib/errors.js";
 
 const updateProfileSchema = z.object({
   name: z.string().min(1).optional(),
@@ -19,14 +20,6 @@ const notifSchema = z.object({
   productUpdates: z.boolean().optional(),
   weeklyDigest: z.boolean().optional(),
   pushAnnouncements: z.boolean().optional(),
-});
-
-const pmSchema = z.object({
-  brand: z.string().min(1),
-  last4: z.string().length(4),
-  expMonth: z.number().int().min(1).max(12),
-  expYear: z.number().int().min(2024).max(2099),
-  holderName: z.string().optional(),
 });
 
 const subSchema = z.object({ tier: z.enum(["FREE", "PREMIUM", "PRO"]) });
@@ -55,10 +48,11 @@ export async function updateNotifications(request: FastifyRequest) {
   return { ok: true };
 }
 
-export async function addPaymentMethod(request: FastifyRequest) {
-  const body = pmSchema.parse(request.body);
-  const pm = await service.addPaymentMethod(request.currentUser!.studentProfileId!, body);
-  return { paymentMethod: pm };
+export async function addPaymentMethod(_request: FastifyRequest) {
+  throw badRequest(
+    "Saved cards are not stored in the LMS. Complete checkout with the payment provider when you enroll in a paid course.",
+    "PAYMENT_METHOD_NOT_SUPPORTED",
+  );
 }
 
 export async function removePaymentMethod(request: FastifyRequest) {

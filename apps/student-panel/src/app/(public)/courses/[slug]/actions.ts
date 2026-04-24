@@ -6,7 +6,12 @@ import { apiPost, apiDelete, ApiError } from "@/lib/api";
 
 export async function enrollAction(courseId: string) {
   try {
-    await apiPost(`/api/student/catalog/courses/${courseId}/enroll`);
+    const data = await apiPost<{ paymentRequired?: boolean; paymentUrl?: string }>(
+      `/api/student/catalog/courses/${courseId}/enroll`,
+    );
+    if (data.paymentRequired && data.paymentUrl) {
+      redirect(data.paymentUrl);
+    }
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       redirect("/login");

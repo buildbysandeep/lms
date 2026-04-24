@@ -15,6 +15,7 @@ type AuthState = {
   user: AdminUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  completeTwoFactor: (tempToken: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
 };
@@ -44,9 +45,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       async login(email: string, password: string) {
-        const { data } = await api.post<{ token: string; user: AdminUser }>("/auth/login", {
-          email,
-          password,
+        const { data } = await api.post<
+          | { token: string; user: AdminUser }
+          | { twoFactorRequired: true; tempToken: string }
+        >("/auth/login", { email, password });
+        if ("twoFactorRequired" in data && data.twoFactorRequired) {
+          const err = new Error("NEEDS_2FA") as Error & { tempToken: string };
+          err.tempToken = data.tempToken;
+          throw err;
+        }
+        const ok = data as { token: string; user: AdminUser };
+        setStoredToken(ok.token);
+        const me = await api.get<{ user: AdminUser }>("/auth/me");
+        setUser(me.data.user);
+      },
+      async completeTwoFactor(tempToken: string, code: string) {
+        const { data } = await api.post<{ token: string; user: AdminUser }>("/auth/login/2fa", {
+          tempToken,
+          code,
         });
         setStoredToken(data.token);
         const me = await api.get<{ user: AdminUser }>("/auth/me");

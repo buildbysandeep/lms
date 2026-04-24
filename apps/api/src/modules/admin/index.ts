@@ -12,6 +12,7 @@ import { announcementRoutes } from "./announcements/announcements.routes.js";
 import { auditRoutes } from "./audit/audit.routes.js";
 import { settingsRoutes } from "./settings/settings.routes.js";
 import { roleRoutes } from "./roles/roles.routes.js";
+import { adminSearchRoutes } from "./search/search.routes.js";
 
 export async function registerAdminModules(app: FastifyInstance) {
   await app.register(authRoutes, { prefix: "/api/auth" });
@@ -27,4 +28,5 @@ export async function registerAdminModules(app: FastifyInstance) {
   await app.register(auditRoutes, { prefix: "/api/admin/audit" });
   await app.register(settingsRoutes, { prefix: "/api/admin/settings" });
   await app.register(roleRoutes, { prefix: "/api/admin/roles" });
+  await app.register(adminSearchRoutes, { prefix: "/api/admin/search" });
 }

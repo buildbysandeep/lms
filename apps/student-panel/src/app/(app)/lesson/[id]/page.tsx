@@ -14,7 +14,7 @@ type LessonData = {
     captionsUrl: string | null;
     durationMins: number;
     lessonType: string;
-    body: string | null;
+    body: unknown;
   };
   progress: { percentWatched: number; lastPositionSec: number; completedAt: string | null } | null;
   module: { id: string; title: string };

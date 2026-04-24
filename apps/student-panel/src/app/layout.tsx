@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 import { Toaster } from "sonner";
-import { fontRoles, googleFontSubsets, studentRootMetadata } from "@lms/config";
+import { studentRootMetadata } from "@lms/config";
 import "./globals.css";
 
+// next/font requires literal subsets/variable — keep in sync with packages/config/src/fonts.ts
 const inter = Inter({
-  subsets: [...googleFontSubsets],
-  variable: fontRoles.body.cssVariable,
+  subsets: ["latin"],
+  variable: "--font-body",
   display: "swap",
 });
 const manrope = Manrope({
-  subsets: [...googleFontSubsets],
-  variable: fontRoles.headline.cssVariable,
+  subsets: ["latin"],
+  variable: "--font-headline",
   display: "swap",
 });
 const jetbrainsMono = JetBrains_Mono({
-  subsets: [...googleFontSubsets],
-  variable: fontRoles.mono.cssVariable,
+  subsets: ["latin"],
+  variable: "--font-mono",
   display: "swap",
 });
 

@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
+import Stripe from "stripe";
 import { prisma } from "../../../lib/prisma.js";
 import { badRequest, notFound } from "../../../lib/errors.js";
+import { env } from "../../../env.js";
 
 export async function getOverview(teacherProfileId: string, range: "1m" | "6m" | "1y" = "1m") {
   const tp = await prisma.teacherProfile.findUnique({ where: { id: teacherProfileId } });
@@ -103,6 +105,43 @@ export async function requestPayout(teacherProfileId: string, amountCents: numbe
     throw badRequest("Requested amount exceeds available balance");
 
   const ref = `PL-${Math.floor(Math.random() * 900000 + 100000)}`;
+  const stripeKey = env.STRIPE_SECRET_KEY;
+
+  if (stripeKey && tp.stripeConnectAccountId) {
+    const stripe = new Stripe(stripeKey);
+    const transfer = await stripe.transfers.create({
+      amount: amountCents,
+      currency: "usd",
+      destination: tp.stripeConnectAccountId,
+      metadata: { teacherProfileId, publicReference: ref },
+    });
+
+    const payout = await prisma.$transaction(async (tx) => {
+      const p = await tx.payout.create({
+        data: {
+          teacherId: teacherProfileId,
+          amountCents,
+          method: "STRIPE",
+          status: "PAID",
+          referenceId: transfer.id,
+          publicReference: ref,
+          periodStart: dayjs().subtract(tp.payoutIntervalDays, "day").toDate(),
+          periodEnd: new Date(),
+          processedAt: new Date(),
+        },
+      });
+      await tx.teacherProfile.update({
+        where: { id: teacherProfileId },
+        data: {
+          availableBalanceCents: { decrement: amountCents },
+          totalPayoutsCents: { increment: amountCents },
+        },
+      });
+      return p;
+    });
+    return payout;
+  }
+
   const payout = await prisma.payout.create({
     data: {
       teacherId: teacherProfileId,

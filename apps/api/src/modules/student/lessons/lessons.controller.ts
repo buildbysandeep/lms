@@ -8,6 +8,10 @@ const progressSchema = z.object({
   completed: z.boolean().optional(),
 });
 
+const quizSchema = z.object({
+  answers: z.array(z.number().int().min(0)),
+});
+
 export async function getLesson(request: FastifyRequest) {
   const { id } = request.params as { id: string };
   const studentId = request.currentUser!.studentProfileId!;
@@ -25,4 +29,11 @@ export async function resume(request: FastifyRequest) {
   const { courseId } = request.params as { courseId: string };
   const studentId = request.currentUser!.studentProfileId!;
   return service.resume(studentId, courseId);
+}
+
+export async function submitQuiz(request: FastifyRequest) {
+  const { id } = request.params as { id: string };
+  const studentId = request.currentUser!.studentProfileId!;
+  const body = quizSchema.parse(request.body ?? {});
+  return service.submitQuiz(studentId, id, body.answers);
 }

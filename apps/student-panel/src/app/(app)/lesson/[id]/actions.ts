@@ -12,3 +12,10 @@ export async function updateProgressAction(
   );
   return res;
 }
+
+export async function submitQuizAction(lessonId: string, answers: number[]) {
+  return apiPost<
+    | { passed: false; scorePct: number; requiredPct: number }
+    | { passed?: true; progressPercent: number; progress: unknown }
+  >(`/api/student/lessons/${lessonId}/quiz`, { answers });
+}

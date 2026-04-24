@@ -46,22 +46,6 @@ export async function updateNotificationsAction(formData: FormData): Promise<Act
   }
 }
 
-export async function addPaymentMethodAction(formData: FormData): Promise<ActionResult> {
-  try {
-    await apiPost("/api/student/settings/payment-methods", {
-      brand: String(formData.get("brand") ?? "Visa"),
-      last4: String(formData.get("last4") ?? ""),
-      expMonth: Number(formData.get("expMonth") ?? 0),
-      expYear: Number(formData.get("expYear") ?? 0),
-      holderName: String(formData.get("holderName") ?? "") || undefined,
-    });
-    revalidatePath("/settings");
-    return { ok: true };
-  } catch (err) {
-    return handleApiError(err);
-  }
-}
-
 export async function removePaymentMethodAction(id: string): Promise<ActionResult> {
   try {
     await apiDelete(`/api/student/settings/payment-methods/${id}`);

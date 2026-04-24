@@ -1,6 +1,13 @@
-import type { Prisma } from "@prisma/client";
+import type { Enrollment, Prisma } from "@prisma/client";
 import { prisma } from "../../../lib/prisma.js";
-import { notFound } from "../../../lib/errors.js";
+import { notFound, badRequest } from "../../../lib/errors.js";
+import { env } from "../../../env.js";
+import { enrollFreeOrDevCourse } from "../../../lib/commerce.js";
+import { startEasebuzzCheckout } from "../payments/easebuzz.checkout.js";
+
+export type EnrollResult =
+  | { kind: "enrolled"; enrollment: Enrollment }
+  | { kind: "checkout"; paymentUrl: string };
 
 export type CatalogFilters = {
   q?: string;
@@ -205,55 +212,32 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
   };
 }
 
-export async function enroll(studentId: string, courseId: string) {
+export async function enroll(studentId: string, courseId: string): Promise<EnrollResult> {
   const course = await prisma.course.findUnique({ where: { id: courseId } });
   if (!course || course.status !== "PUBLISHED") throw notFound("Course not available");
 
   const existing = await prisma.enrollment.findUnique({
     where: { studentId_courseId: { studentId, courseId } },
   });
-  if (existing) return existing;
+  if (existing) return { kind: "enrolled", enrollment: existing };
 
-  const lessonsCount = await prisma.courseLesson.count({
-    where: { module: { courseId }, isPublished: true },
-  });
+  if (course.priceCents === 0) {
+    const enrollment = await enrollFreeOrDevCourse(studentId, courseId, { provider: "free" });
+    return { kind: "enrolled", enrollment };
+  }
 
-  const [enrollment] = await prisma.$transaction([
-    prisma.enrollment.create({
-      data: {
-        studentId,
-        courseId,
-        status: "ACTIVE",
-        totalUnits: lessonsCount,
-        lastAccessedAt: new Date(),
-      },
-    }),
-    prisma.course.update({
-      where: { id: courseId },
-      data: { totalStudents: { increment: 1 } },
-    }),
-    prisma.wishlistItem.deleteMany({ where: { studentId, courseId } }),
-    prisma.purchase.create({
-      data: {
-        studentId,
-        courseId,
-        productName: course.title,
-        transactionId: `TXN-${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`,
-        amountCents: course.priceCents,
-        status: "COMPLETED",
-        paymentBrand: "visa",
-        paymentLast4: "4242",
-        invoiceNumber: `INV-${Date.now()}`,
-      },
-    }),
-    prisma.activityEvent.create({
-      data: {
-        studentId,
-        type: "COURSE_ENROLLED",
-        title: `Enrolled in ${course.title}`,
-      },
-    }),
-  ]);
+  if (env.EASEBUZZ_MERCHANT_KEY && env.EASEBUZZ_SALT) {
+    const { paymentUrl } = await startEasebuzzCheckout(studentId, courseId);
+    return { kind: "checkout", paymentUrl };
+  }
 
-  return enrollment;
+  if (env.NODE_ENV !== "production" && env.ALLOW_INSECURE_CHECKOUT) {
+    const enrollment = await enrollFreeOrDevCourse(studentId, courseId, { provider: "dev_insecure" });
+    return { kind: "enrolled", enrollment };
+  }
+
+  throw badRequest(
+    "Paid enrollment requires Easebuzz. Set EASEBUZZ_MERCHANT_KEY and EASEBUZZ_SALT (or ALLOW_INSECURE_CHECKOUT=true in development only).",
+    "PAYMENT_NOT_CONFIGURED",
+  );
 }
