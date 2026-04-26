@@ -48,7 +48,7 @@ api.interceptors.response.use(
 );
 
 export type ListResponse<T> = {
-  data: T[];
+  items: T[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 };
 

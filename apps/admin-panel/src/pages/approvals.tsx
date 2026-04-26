@@ -104,8 +104,8 @@ export function ApprovalsPage() {
                 Array.from({ length: 4 }).map((_, i) => (
                   <TR key={i}><TD colSpan={6}><Skeleton className="h-10 w-full" /></TD></TR>
                 ))
-              ) : data && data.data.length > 0 ? (
-                data.data.map((course) => (
+              ) : data && data.items.length > 0 ? (
+                data.items.map((course) => (
                   <TR key={course.id}>
                     <TD>
                       <div>

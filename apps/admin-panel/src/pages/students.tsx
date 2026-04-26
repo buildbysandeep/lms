@@ -152,8 +152,8 @@ export function StudentsPage() {
                     </TD>
                   </TR>
                 ))
-              ) : data && data.data.length > 0 ? (
-                data.data.map((student) => (
+              ) : data && data.items.length > 0 ? (
+                data.items.map((student) => (
                   <TR key={student.id}>
                     <TD>
                       <div className="flex items-center gap-3">

@@ -133,8 +133,8 @@ export function PayoutsPage() {
                 Array.from({ length: 6 }).map((_, i) => (
                   <TR key={i}><TD colSpan={7}><Skeleton className="h-10 w-full" /></TD></TR>
                 ))
-              ) : data && data.data.length > 0 ? (
-                data.data.map((p) => (
+              ) : data && data.items.length > 0 ? (
+                data.items.map((p) => (
                   <TR key={p.id}>
                     <TD>
                       <div className="flex items-center gap-3">

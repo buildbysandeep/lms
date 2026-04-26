@@ -234,8 +234,8 @@ export function AnnouncementsPage() {
         <CardContent className="space-y-3 pt-0">
           {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24" />)
-          ) : data && data.data.length > 0 ? (
-            data.data.map((a) => (
+          ) : data && data.items.length > 0 ? (
+            data.items.map((a) => (
               <div
                 key={a.id}
                 className="flex flex-wrap items-start gap-4 rounded-lg border border-outline-variant/40 bg-surface-container-lowest p-4"

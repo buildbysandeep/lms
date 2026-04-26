@@ -90,8 +90,8 @@ export function AuditPage() {
                 Array.from({ length: 8 }).map((_, i) => (
                   <TR key={i}><TD colSpan={5}><Skeleton className="h-10 w-full" /></TD></TR>
                 ))
-              ) : data && data.data.length > 0 ? (
-                data.data.map((log) => (
+              ) : data && data.items.length > 0 ? (
+                data.items.map((log) => (
                   <TR key={log.id}>
                     <TD>
                       <div className="flex items-center gap-3">

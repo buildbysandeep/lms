@@ -24,12 +24,14 @@ const AuthContext = createContext<AuthState | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [loading, setLoading] = useState<boolean>(Boolean(getStoredToken()));
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = getStoredToken();
-    if (!token) return;
-    setLoading(true);
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     api
       .get<{ user: AdminUser }>("/auth/me")
       .then(({ data }) => setUser(data.user))

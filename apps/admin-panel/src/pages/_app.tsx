@@ -1,5 +1,5 @@
 import type { AppProps } from "next/app";
-import { useEffect } from "react"; import { useRouter } from "next/router"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { Toaster } from "sonner"; import { TooltipProvider } from "@lms/ui";
+import { useEffect, useState } from "react"; import { useRouter } from "next/router"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { Toaster } from "sonner"; import { TooltipProvider } from "@lms/ui";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AdminLayout } from "@/components/shell/layout";
 import "@/styles/globals.css";
@@ -26,6 +26,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }, [isLoginRoute, loading, router, user]);
 
+  if (isLoginRoute) {
+    return <>{children}</>;
+  }
+
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center bg-surface">
@@ -37,15 +41,20 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isLoginRoute) {
-    return <>{children}</>;
-  }
-
   if (!user) {
     return null;
   }
 
   return <AdminLayout>{children}</AdminLayout>;
+}
+
+function ClientToaster() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(true);
+  }, []);
+  if (!ready) return null;
+  return <Toaster richColors position="top-right" />;
 }
 
 export default function AdminApp({ Component, pageProps }: AppProps) {
@@ -56,7 +65,7 @@ export default function AdminApp({ Component, pageProps }: AppProps) {
           <AuthGate>
             <Component {...pageProps} />
           </AuthGate>
-          <Toaster richColors position="top-right" />
+          <ClientToaster />
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>
