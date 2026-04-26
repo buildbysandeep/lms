@@ -50,7 +50,7 @@ export function Topbar() {
   }, [q]);
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-outline-variant/40 bg-surface-container-lowest/90 px-6 backdrop-blur">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-outline-variant/40 bg-surface-container-lowest/90 px-6 backdrop-blur">
       <div className="relative flex max-w-lg flex-1 flex-col">
         <div className="flex items-center gap-2 rounded-lg bg-surface-container-low px-3">
           <Search className="h-4 w-4 shrink-0 text-on-surface-variant" />
