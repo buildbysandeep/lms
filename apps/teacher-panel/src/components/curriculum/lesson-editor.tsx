@@ -175,7 +175,7 @@ export function LessonEditor({
   ]);
 
   return (
-    <div className="fixed inset-0 z-50 flex">
+    <div className="fixed inset-0 z-50 flex !mt-0">
       {/* Scrim */}
       <button
         type="button"
@@ -371,10 +371,13 @@ export function LessonEditor({
             </button>
             <button
               type="button"
-              onClick={() => void save(true)}
+              onClick={async () => {
+                await save(true);
+                onClose();
+              }}
               className="soul-gradient rounded-xl px-5 py-2.5 text-sm font-bold text-white"
             >
-              Save now
+              {saveState === "saving" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save now"}
             </button>
           </div>
         </footer>
