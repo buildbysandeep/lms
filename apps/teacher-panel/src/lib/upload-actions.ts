@@ -46,6 +46,11 @@ export async function deleteUploadAction(assetId: string): Promise<void> {
   await apiDelete(`/api/media/uploads/${assetId}`);
 }
 
+/** Fresh signed download URL for a private uploaded asset (e.g. resource images). */
+export async function getAssetDownloadUrlAction(assetId: string): Promise<{ url: string }> {
+  return apiGet<{ url: string }>(`/api/media/download/${assetId}`);
+}
+
 // ---------------------------------------------------------------------------
 // Video (Cloudflare Stream) — resumable upload + transcode status
 // ---------------------------------------------------------------------------
@@ -90,9 +95,26 @@ export async function getVideoStatusAction(assetId: string): Promise<VideoStatus
 }
 
 /** Attach a finished video asset to a lesson. */
+export type LessonVideoPreview = {
+  playbackUrl: string | null;
+  posterUrl: string | null;
+  status: string | null;
+};
+
+export async function getLessonVideoPreviewAction(lessonId: string): Promise<LessonVideoPreview> {
+  return apiGet<LessonVideoPreview>(`/api/teacher/lessons/${lessonId}/video/preview`);
+}
+
+export type AttachedLessonVideo = {
+  videoUrl: string | null;
+  videoHlsUrl: string | null;
+  videoPosterUrl: string | null;
+  videoStatus: string | null;
+};
+
 export async function attachLessonVideoAction(
   lessonId: string,
   assetId: string,
-): Promise<unknown> {
-  return apiPost(`/api/teacher/lessons/${lessonId}/video`, { assetId });
+): Promise<AttachedLessonVideo> {
+  return apiPost<AttachedLessonVideo>(`/api/teacher/lessons/${lessonId}/video`, { assetId });
 }

@@ -16,4 +16,5 @@ export async function teacherCurriculumRoutes(app: FastifyInstance) {
   // Cloudflare Stream video: attach a transcoded asset + poll its status.
   app.post("/lessons/:lessonId/video", (req) => controller.attachLessonVideo(req));
   app.get("/lessons/:lessonId/video/status", (req) => controller.refreshLessonVideo(req));
+  app.get("/lessons/:lessonId/video/preview", (req) => controller.getLessonVideoPreview(req));
 }

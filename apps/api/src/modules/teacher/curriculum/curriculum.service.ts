@@ -1,11 +1,107 @@
 import { prisma } from "../../../lib/prisma.js";
 import { badRequest } from "../../../lib/errors.js";
-import { syncVideoStatus, publicUrl } from "../../../lib/media.js";
+import {
+  syncVideoStatus,
+  publicUrl,
+  getSignedDownloadUrl,
+  resolveStreamPlayback,
+} from "../../../lib/media.js";
+import { signPlaybackToken } from "../../../lib/signed-media.js";
+import { env } from "../../../env.js";
 import {
   assertCourseOwnership,
   assertLessonOwnership,
   assertModuleOwnership,
 } from "../shared/course-access.service.js";
+
+function isImageResourceKey(key: string) {
+  return /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(key);
+}
+
+async function resolveResourcePreviewUrl(lesson: {
+  resourceUrl: string | null;
+  resourceKey: string | null;
+}) {
+  if (lesson.resourceUrl) return lesson.resourceUrl;
+  if (lesson.resourceKey && isImageResourceKey(lesson.resourceKey)) {
+    try {
+      return await getSignedDownloadUrl(lesson.resourceKey);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function playbackProxyUrl(key: string, lessonId: string, subjectId: string) {
+  const token = signPlaybackToken({ key, lessonId, subjectId });
+  const base = env.API_PUBLIC_URL.replace(/\/$/, "");
+  return `${base}/api/media/playback/${token}`;
+}
+
+/** Resolve a teacher-previewable playback URL + poster for a lesson video. */
+export async function getLessonVideoPreview(lessonId: string, teacherProfileId: string | null) {
+  await assertLessonOwnership(lessonId, teacherProfileId);
+  const full = await prisma.courseLesson.findUnique({ where: { id: lessonId } });
+  if (!full) throw badRequest("Lesson not found");
+
+  const subjectId = teacherProfileId!;
+  let posterUrl = full.videoPosterUrl;
+  let status = full.videoStatus;
+
+  if (full.videoAssetId) {
+    await syncVideoStatus(full.videoAssetId).catch(() => {});
+    const asset = await prisma.mediaAsset.findUnique({ where: { id: full.videoAssetId } });
+    if (asset) {
+      posterUrl = asset.thumbnailUrl ?? posterUrl;
+      status = asset.status;
+
+      if (asset.provider === "STREAM" && asset.streamUid) {
+        const playback = await resolveStreamPlayback({
+          streamUid: asset.streamUid,
+          playbackHlsUrl: asset.playbackHlsUrl,
+          requireSignedUrls: asset.requireSignedUrls,
+          status: asset.status,
+        });
+        return { playbackUrl: playback.hlsUrl, posterUrl, status };
+      }
+
+      if (asset.provider === "R2") {
+        if (asset.isPublic) {
+          return { playbackUrl: publicUrl(asset.key), posterUrl, status };
+        }
+        return {
+          playbackUrl: playbackProxyUrl(asset.key, full.id, subjectId),
+          posterUrl,
+          status,
+        };
+      }
+    }
+  }
+
+  if (full.videoStreamUid) {
+    const asset = await prisma.mediaAsset.findFirst({ where: { streamUid: full.videoStreamUid } });
+    const playback = await resolveStreamPlayback({
+      streamUid: full.videoStreamUid,
+      playbackHlsUrl: full.videoHlsUrl,
+      requireSignedUrls: asset?.requireSignedUrls ?? false,
+      status: full.videoStatus ?? "TRANSCODING",
+    });
+    if (playback.hlsUrl) return { playbackUrl: playback.hlsUrl, posterUrl, status };
+  }
+
+  if (full.videoUrl) return { playbackUrl: full.videoUrl, posterUrl, status };
+
+  if (full.videoKey) {
+    return {
+      playbackUrl: playbackProxyUrl(full.videoKey, full.id, subjectId),
+      posterUrl,
+      status,
+    };
+  }
+
+  return { playbackUrl: null, posterUrl, status };
+}
 
 export async function getCurriculum(courseId: string, teacherProfileId: string | null) {
   await assertCourseOwnership(courseId, teacherProfileId);
@@ -39,35 +135,40 @@ export async function getCurriculum(courseId: string, teacherProfileId: string |
 
   return {
     course,
-    modules: modules.map((m) => ({
-      id: m.id,
-      title: m.title,
-      order: m.order,
-      durationMins: m.durationMins,
-      lessonCount: m.lessons.length,
-      lessons: m.lessons.map((l) => ({
-        id: l.id,
-        title: l.title,
-        description: l.description,
-        order: l.order,
-        durationMins: l.durationMins,
-        lessonType: l.lessonType,
-        isPublished: l.isPublished,
-        isPreview: l.isPreview,
-        videoUrl: l.videoUrl,
-        resourceUrl: l.resourceUrl,
-        resourceKey: l.resourceKey,
-        captionsUrl: l.captionsUrl,
-        captionsKey: l.captionsKey,
-        // Cloudflare Stream video state (drives the processing indicator).
-        videoAssetId: l.videoAssetId,
-        videoStatus: l.videoStatus,
-        videoPosterUrl: l.videoPosterUrl,
-        videoDurationSec: l.videoDurationSec,
-        hasVideo: Boolean(l.videoAssetId || l.videoKey || l.videoUrl),
-        body: l.body,
+    modules: await Promise.all(
+      modules.map(async (m) => ({
+        id: m.id,
+        title: m.title,
+        order: m.order,
+        durationMins: m.durationMins,
+        lessonCount: m.lessons.length,
+        lessons: await Promise.all(
+          m.lessons.map(async (l) => ({
+            id: l.id,
+            title: l.title,
+            description: l.description,
+            order: l.order,
+            durationMins: l.durationMins,
+            lessonType: l.lessonType,
+            isPublished: l.isPublished,
+            isPreview: l.isPreview,
+            videoUrl: l.videoUrl,
+            resourceUrl: (await resolveResourcePreviewUrl(l)) ?? l.resourceUrl,
+            resourceKey: l.resourceKey,
+            captionsUrl: l.captionsUrl,
+            captionsKey: l.captionsKey,
+            // Cloudflare Stream video state (drives the processing indicator).
+            videoAssetId: l.videoAssetId,
+            videoStatus: l.videoStatus,
+            videoHlsUrl: l.videoHlsUrl,
+            videoPosterUrl: l.videoPosterUrl,
+            videoDurationSec: l.videoDurationSec,
+            hasVideo: Boolean(l.videoAssetId || l.videoKey || l.videoUrl),
+            body: l.body,
+          })),
+        ),
       })),
-    })),
+    ),
     stats: {
       totalModules: modules.length,
       totalLessons,

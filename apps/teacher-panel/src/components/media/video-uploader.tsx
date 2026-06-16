@@ -21,33 +21,71 @@ import {
   confirmVideoUploadAction,
   getVideoStatusAction,
   attachLessonVideoAction,
+  getLessonVideoPreviewAction,
+  type AttachedLessonVideo,
   type VideoStatus,
 } from "@/lib/upload-actions";
 
 type Phase = "idle" | "uploading" | "processing" | "ready" | "error";
 
+function initialPhase(
+  status?: VideoStatus["status"] | null,
+  playbackUrl?: string | null,
+  posterUrl?: string | null,
+): Phase {
+  if (status === "READY") return "ready";
+  if (status && status !== "FAILED" && status !== "INFECTED") return "processing";
+  if (playbackUrl || posterUrl) return "ready";
+  return "idle";
+}
+
 export function VideoUploader({
   lessonId,
   initialStatus,
   initialPosterUrl,
+  initialPlaybackUrl,
+  initialAssetId,
   onReady,
 }: {
   lessonId: string;
   initialStatus?: VideoStatus["status"] | null;
   initialPosterUrl?: string | null;
+  /** HLS or direct MP4 URL persisted on the lesson. */
+  initialPlaybackUrl?: string | null;
+  initialAssetId?: string | null;
   onReady?: (status: VideoStatus) => void;
 }) {
-  const [phase, setPhase] = useState<Phase>(
-    initialStatus === "READY" ? "ready" : initialStatus ? "processing" : "idle",
+  const [phase, setPhase] = useState<Phase>(() =>
+    initialPhase(initialStatus, initialPlaybackUrl, initialPosterUrl),
   );
   const [uploadPct, setUploadPct] = useState(0);
   const [encodePct, setEncodePct] = useState(0);
   const [poster, setPoster] = useState<string | null>(initialPosterUrl ?? null);
+  const [playbackUrl, setPlaybackUrl] = useState<string | null>(initialPlaybackUrl ?? null);
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const uploadRef = useRef<tus.Upload | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const localPreviewRef = useRef<string | null>(null);
+  const assetIdRef = useRef<string | null>(initialAssetId ?? null);
+  const resumedPollingRef = useRef(false);
+
+  const revokeLocalPreview = useCallback(() => {
+    if (localPreviewRef.current) {
+      URL.revokeObjectURL(localPreviewRef.current);
+      localPreviewRef.current = null;
+    }
+    setLocalPreview(null);
+  }, []);
+
+  const applyLessonVideo = useCallback((lesson: AttachedLessonVideo) => {
+    if (lesson.videoPosterUrl) setPoster(lesson.videoPosterUrl);
+    const url = lesson.videoHlsUrl ?? lesson.videoUrl;
+    if (url) setPlaybackUrl(url);
+    if (lesson.videoStatus === "READY") setPhase("ready");
+  }, []);
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) {
@@ -58,18 +96,43 @@ export function VideoUploader({
 
   useEffect(() => () => stopPolling(), [stopPolling]);
 
+  // Load persisted playback URLs when the editor reopens (signed HLS / proxy MP4).
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const preview = await getLessonVideoPreviewAction(lessonId);
+        if (cancelled || localPreviewRef.current) return;
+        if (preview.posterUrl) setPoster(preview.posterUrl);
+        if (preview.playbackUrl) setPlaybackUrl(preview.playbackUrl);
+        if (preview.playbackUrl || preview.posterUrl) {
+          if (preview.status === "READY" || preview.playbackUrl) setPhase("ready");
+          else if (preview.status) setPhase("processing");
+        }
+      } catch {
+        /* no stored video */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [lessonId]);
+
   const beginPolling = useCallback(
     (assetId: string) => {
+      assetIdRef.current = assetId;
       stopPolling();
       pollRef.current = setInterval(async () => {
         try {
           const s = await getVideoStatusAction(assetId);
           setEncodePct(s.encodeProgress);
           if (s.thumbnailUrl) setPoster(s.thumbnailUrl);
+          if (s.hlsUrl) setPlaybackUrl(s.hlsUrl);
           if (s.status === "READY") {
             stopPolling();
             setPhase("ready");
-            await attachLessonVideoAction(lessonId, assetId).catch(() => {});
+            const lesson = await attachLessonVideoAction(lessonId, assetId).catch(() => null);
+            if (lesson) applyLessonVideo(lesson);
             toast.success("Video ready");
             onReady?.(s);
           } else if (s.status === "FAILED" || s.status === "INFECTED") {
@@ -82,8 +145,18 @@ export function VideoUploader({
         }
       }, 3000);
     },
-    [lessonId, onReady, stopPolling],
+    [applyLessonVideo, lessonId, onReady, stopPolling],
   );
+
+  // Resume polling when reopening the editor while a video is still encoding.
+  useEffect(() => {
+    if (resumedPollingRef.current) return;
+    if (!initialAssetId || initialStatus === "READY") return;
+    if (phase !== "processing") return;
+    resumedPollingRef.current = true;
+    beginPolling(initialAssetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const startUpload = useCallback(
     async (file: File) => {
@@ -91,6 +164,11 @@ export function VideoUploader({
       setFileName(file.name);
       setUploadPct(0);
       setEncodePct(0);
+      setPlaybackUrl(null);
+      revokeLocalPreview();
+      const objectUrl = URL.createObjectURL(file);
+      localPreviewRef.current = objectUrl;
+      setLocalPreview(objectUrl);
       setPhase("uploading");
 
       let ticket;
@@ -105,6 +183,8 @@ export function VideoUploader({
         return;
       }
 
+      assetIdRef.current = ticket.assetId;
+
       if (ticket.protocol !== "tus") {
         // R2 fallback (Stream not configured): plain resumable-less PUT.
         try {
@@ -114,10 +194,21 @@ export function VideoUploader({
             body: file,
           });
           await confirmVideoUploadAction(ticket.assetId);
-          await attachLessonVideoAction(lessonId, ticket.assetId).catch(() => {});
+          const lesson = await attachLessonVideoAction(lessonId, ticket.assetId);
+          applyLessonVideo(lesson);
           setUploadPct(100);
           setPhase("ready");
           toast.success("Video uploaded");
+          onReady?.({
+            assetId: ticket.assetId,
+            provider: "R2",
+            status: "READY",
+            encodeProgress: 100,
+            durationSec: null,
+            thumbnailUrl: lesson.videoPosterUrl,
+            hlsUrl: lesson.videoHlsUrl,
+            ready: true,
+          });
         } catch (e) {
           setPhase("error");
           setError(e instanceof Error ? e.message : "Upload failed");
@@ -128,7 +219,7 @@ export function VideoUploader({
       // Resumable tus upload directly to Cloudflare Stream.
       const upload = new tus.Upload(file, {
         endpoint: ticket.uploadUrl,
-        uploadUrl: ticket.uploadUrl, // direct creator upload: PATCH to this URL
+        uploadUrl: ticket.uploadUrl,
         retryDelays: [0, 1000, 3000, 5000, 10000],
         chunkSize: 50 * 1024 * 1024,
         metadata: { filename: file.name, filetype: file.type },
@@ -145,9 +236,12 @@ export function VideoUploader({
           try {
             const s = await confirmVideoUploadAction(ticket!.assetId);
             setEncodePct(s.encodeProgress);
+            if (s.thumbnailUrl) setPoster(s.thumbnailUrl);
+            if (s.hlsUrl) setPlaybackUrl(s.hlsUrl);
             if (s.status === "READY") {
               setPhase("ready");
-              await attachLessonVideoAction(lessonId, ticket!.assetId).catch(() => {});
+              const lesson = await attachLessonVideoAction(lessonId, ticket!.assetId);
+              applyLessonVideo(lesson);
               onReady?.(s);
             } else {
               beginPolling(ticket!.assetId);
@@ -160,7 +254,7 @@ export function VideoUploader({
       uploadRef.current = upload;
       upload.start();
     },
-    [beginPolling, lessonId, onReady],
+    [applyLessonVideo, beginPolling, lessonId, onReady, revokeLocalPreview],
   );
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -171,12 +265,20 @@ export function VideoUploader({
   function reset() {
     uploadRef.current?.abort();
     stopPolling();
+    revokeLocalPreview();
+    assetIdRef.current = null;
     setPhase("idle");
     setUploadPct(0);
     setEncodePct(0);
+    setPlaybackUrl(null);
+    setPoster(null);
     setError(null);
     setFileName(null);
   }
+
+  const previewSrc = localPreview ?? playbackUrl;
+  const showPreview = Boolean(previewSrc || poster);
+  const hasStoredVideo = phase !== "idle" || showPreview;
 
   return (
     <div className="rounded-2xl border border-outline-variant/50 bg-surface-container-lowest p-4">
@@ -184,7 +286,9 @@ export function VideoUploader({
         <Film className="h-4 w-4 text-primary" /> Lesson video
       </div>
 
-      {phase === "idle" && (
+      {showPreview && <VideoPreview src={previewSrc} poster={poster} className="mb-3" />}
+
+      {phase === "idle" && !hasStoredVideo && (
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -219,15 +323,12 @@ export function VideoUploader({
 
       {phase === "ready" && (
         <div className="flex items-center gap-3 rounded-xl bg-emerald-500/10 p-3">
-          {poster ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={poster} alt="Video poster" className="h-14 w-24 rounded-lg object-cover" />
-          ) : (
-            <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-          )}
+          <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
           <div className="flex-1">
             <p className="text-sm font-bold text-emerald-700">Video ready to stream</p>
-            <p className="text-xs text-on-surface-variant">Adaptive HLS · plays on all devices</p>
+            <p className="text-xs text-on-surface-variant">
+              {fileName ? fileName : "Adaptive HLS · plays on all devices"}
+            </p>
           </div>
           <button
             type="button"
@@ -237,6 +338,16 @@ export function VideoUploader({
             <RotateCcw className="h-3.5 w-3.5" /> Replace
           </button>
         </div>
+      )}
+
+      {phase === "idle" && hasStoredVideo && (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-outline-variant/60 px-3 py-2 text-sm font-semibold text-on-surface-variant hover:border-primary/60 hover:bg-primary/5"
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Replace video
+        </button>
       )}
 
       {phase === "error" && (
@@ -262,6 +373,93 @@ export function VideoUploader({
         accept="video/mp4,video/webm,video/quicktime,video/x-matroska"
         className="hidden"
         onChange={handleFile}
+      />
+    </div>
+  );
+}
+
+function VideoPreview({
+  src,
+  poster,
+  className = "",
+}: {
+  src: string | null;
+  poster?: string | null;
+  className?: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [usePosterOnly, setUsePosterOnly] = useState(!src && Boolean(poster));
+
+  useEffect(() => {
+    setUsePosterOnly(!src && Boolean(poster));
+  }, [src, poster]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !src || usePosterOnly) return;
+
+    const isHls = src.includes(".m3u8") || src.includes("mpegurl");
+    if (!isHls) {
+      video.src = src;
+      return;
+    }
+
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = src;
+      return;
+    }
+
+    let hls: import("hls.js").default | null = null;
+    let cancelled = false;
+
+    void import("hls.js").then((mod) => {
+      if (cancelled) return;
+      const Hls = mod.default;
+      if (!Hls.isSupported()) {
+        video.src = src;
+        return;
+      }
+      hls = new Hls();
+      hls.loadSource(src);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.ERROR, () => {
+        if (poster) setUsePosterOnly(true);
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      hls?.destroy();
+    };
+  }, [src, poster, usePosterOnly]);
+
+  if (!src && !poster) return null;
+
+  if (usePosterOnly && poster) {
+    return (
+      <div
+        className={`overflow-hidden rounded-xl border border-outline-variant/40 bg-black ${className}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={poster} alt="Video poster" className="aspect-video w-full object-contain" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`overflow-hidden rounded-xl border border-outline-variant/40 bg-black ${className}`}
+    >
+      <video
+        ref={videoRef}
+        poster={poster ?? undefined}
+        controls
+        playsInline
+        preload="metadata"
+        className="aspect-video w-full object-contain"
+        onError={() => {
+          if (poster) setUsePosterOnly(true);
+        }}
       />
     </div>
   );

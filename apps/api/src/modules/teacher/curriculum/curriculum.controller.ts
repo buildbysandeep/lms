@@ -116,3 +116,9 @@ export async function refreshLessonVideo(request: FastifyRequest) {
   const { lessonId } = request.params as { lessonId: string };
   return service.refreshLessonVideo(lessonId, teacherId);
 }
+
+export async function getLessonVideoPreview(request: FastifyRequest) {
+  const teacherId = request.currentUser!.teacherProfileId!;
+  const { lessonId } = request.params as { lessonId: string };
+  return service.getLessonVideoPreview(lessonId, teacherId);
+}

@@ -22,6 +22,7 @@ type Curriculum = {
       isPreview?: boolean;
       videoUrl: string | null;
       resourceUrl?: string | null;
+      resourceKey?: string | null;
       captionsUrl?: string | null;
       captionsKey?: string | null;
       videoStatus?:
@@ -34,6 +35,8 @@ type Curriculum = {
         | "FAILED"
         | null;
       videoPosterUrl?: string | null;
+      videoHlsUrl?: string | null;
+      videoAssetId?: string | null;
       hasVideo?: boolean;
       body?: unknown;
     }[];

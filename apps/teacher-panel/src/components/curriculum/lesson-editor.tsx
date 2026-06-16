@@ -31,7 +31,10 @@ export type EditorLesson = {
   videoUrl: string | null;
   videoStatus?: string | null;
   videoPosterUrl?: string | null;
+  videoHlsUrl?: string | null;
+  videoAssetId?: string | null;
   resourceUrl?: string | null;
+  resourceKey?: string | null;
   captionsUrl?: string | null;
   captionsKey?: string | null;
   body?: unknown;
@@ -85,7 +88,14 @@ export function LessonEditor({
     lesson.captionsKey ? { key: lesson.captionsKey, url: lesson.captionsUrl ?? null, name: "captions.vtt" } : null,
   );
   const [resource, setResource] = useState<{ key: string; url: string | null; name?: string | null } | null>(
-    lesson.resourceUrl ? { key: "", url: lesson.resourceUrl, name: "resource" } : null,
+    () => {
+      if (!lesson.resourceUrl && !lesson.resourceKey) return null;
+      const name =
+        lesson.resourceKey?.split("/").pop() ??
+        lesson.resourceUrl?.split("/").pop() ??
+        "resource";
+      return { key: lesson.resourceKey ?? "", url: lesson.resourceUrl ?? null, name };
+    },
   );
 
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -107,7 +117,8 @@ export function LessonEditor({
     else payload.body = null;
 
     if (lessonType === "VIDEO") {
-      payload.videoUrl = videoUrlInput.trim() || null;
+      const embed = videoUrlInput.trim();
+      if (embed) payload.videoUrl = embed;
       payload.captionsKey = captions?.key || null;
       payload.captionsUrl = captions?.url || null;
     }
@@ -246,6 +257,8 @@ export function LessonEditor({
                 lessonId={lesson.id}
                 initialStatus={(lesson.videoStatus as never) ?? null}
                 initialPosterUrl={lesson.videoPosterUrl ?? null}
+                initialPlaybackUrl={lesson.videoHlsUrl ?? lesson.videoUrl ?? null}
+                initialAssetId={lesson.videoAssetId ?? null}
                 onReady={(s) => {
                   if (s.durationSec) setDurationMins(Math.max(1, Math.round(s.durationSec / 60)));
                   onSaved();
@@ -320,7 +333,11 @@ export function LessonEditor({
               kind="RESOURCE"
               accept=".pdf,.zip,.doc,.docx,.ppt,.pptx,.txt,.md,.json,.png,.jpg"
               label="Upload resource"
-              current={resource ? { name: resource.name, url: resource.url } : null}
+              current={
+                resource
+                  ? { name: resource.name, url: resource.url, key: resource.key || undefined }
+                  : null
+              }
               onUploaded={(f) => setResource(f)}
               onClear={() => setResource(null)}
             />
