@@ -2,11 +2,24 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { CheckCircle2, PlayCircle, FileText, Download, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import {
+  CheckCircle2,
+  FileText,
+  Download,
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  HelpCircle,
+  ClipboardList,
+  Video,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { updateProgressAction } from "./actions";
 import { VideoPlayer } from "@/components/media/video-player";
 import { QuizRunner, type QuizState, type SanitizedQuiz } from "@/components/lesson/quiz-runner";
+
+type LessonType = "VIDEO" | "READING" | "QUIZ" | "ASSIGNMENT";
 
 type Lesson = {
   id: string;
@@ -19,7 +32,7 @@ type Lesson = {
   resourceUrl: string | null;
   captionsUrl: string | null;
   durationMins: number;
-  lessonType: string;
+  lessonType: LessonType | string;
   body: unknown;
   quizState?: QuizState | null;
 };
@@ -40,6 +53,25 @@ type OutlineLesson = {
   completed: boolean;
   percentWatched: number;
 };
+
+const LESSON_TYPE_LABEL: Record<LessonType, string> = {
+  VIDEO: "Video",
+  READING: "Reading",
+  QUIZ: "Quiz",
+  ASSIGNMENT: "Assignment",
+};
+
+const OUTLINE_ICONS: Record<LessonType, LucideIcon> = {
+  VIDEO: Video,
+  READING: FileText,
+  QUIZ: HelpCircle,
+  ASSIGNMENT: ClipboardList,
+};
+
+function normalizeLessonType(type: string): LessonType {
+  if (type === "READING" || type === "QUIZ" || type === "ASSIGNMENT") return type;
+  return "VIDEO";
+}
 
 type Outline = Array<{ id: string; title: string; lessons: OutlineLesson[] }>;
 
@@ -63,7 +95,8 @@ export function LessonPlayer({
   const [completed, setCompleted] = useState(!!progress?.completedAt);
   const [percent, setPercent] = useState(progress?.percentWatched ?? 0);
   const [pending, start] = useTransition();
-  const quiz = lesson.lessonType === "QUIZ" ? parseQuizBody(lesson.body) : null;
+  const lessonType = normalizeLessonType(lesson.lessonType);
+  const quiz = lessonType === "QUIZ" ? parseQuizBody(lesson.body) : null;
 
   useEffect(() => {
     setCompleted(!!progress?.completedAt);
@@ -92,75 +125,36 @@ export function LessonPlayer({
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <div className="space-y-6">
-        <div className="relative overflow-hidden rounded-3xl bg-black">
-          {lesson.videoStatus && lesson.videoStatus !== "READY" && !lesson.hlsUrl && !lesson.videoUrl ? (
-            <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-primary to-primary-container text-white">
-              <div className="text-center">
-                <Loader2 className="mx-auto h-10 w-10 animate-spin" />
-                <p className="mt-3 font-headline text-lg font-bold">Video is processing</p>
-                <p className="text-sm text-white/80">
-                  This lesson&apos;s video is still transcoding. Check back shortly.
-                </p>
-              </div>
-            </div>
-          ) : lesson.hlsUrl || lesson.videoUrl ? (
-            <VideoPlayer
-              hlsUrl={lesson.hlsUrl}
-              src={lesson.videoUrl}
-              poster={lesson.videoPosterUrl}
-              captionsUrl={lesson.captionsUrl}
-              startPositionSec={progress?.lastPositionSec ?? 0}
-              className="aspect-video w-full"
-              onSaveProgress={(currentTime, duration) => {
-                if (!duration) return;
-                const pct = Math.round((currentTime / duration) * 100);
-                setPercent(pct);
-                // fire-and-forget position save (interval / pause / tab-hide / unload)
-                updateProgressAction(lesson.id, {
-                  percentWatched: pct,
-                  lastPositionSec: Math.round(currentTime),
-                }).catch(() => {});
-              }}
-              onComplete={() => {
-                if (completed) return;
-                setCompleted(true);
-                setPercent(100);
-                updateProgressAction(lesson.id, { completed: true, percentWatched: 100 })
-                  .then(() => toast.success("Lesson complete · +50 XP"))
-                  .catch(() => {});
-              }}
-            />
-          ) : quiz ? (
-            <QuizRunner
-              lessonId={lesson.id}
-              quiz={quiz}
-              state={lesson.quizState ?? null}
-              alreadyCompleted={completed}
-              onPassed={() => {
-                setCompleted(true);
-                setPercent(100);
-              }}
-            />
-          ) : (
-            <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-primary to-primary-container text-white">
-              <div className="text-center">
-                {lesson.lessonType === "QUIZ" ? (
-                  <FileText className="mx-auto h-12 w-12" />
-                ) : (
-                  <PlayCircle className="mx-auto h-12 w-12" />
-                )}
-                <p className="mt-3 font-headline text-lg font-bold">
-                  {lesson.lessonType} lesson
-                </p>
-                <p className="text-sm text-white/80">Video not available for this lesson</p>
-              </div>
-            </div>
-          )}
-        </div>
+        <LessonContent
+          lesson={lesson}
+          lessonType={lessonType}
+          quiz={quiz}
+          progress={progress}
+          completed={completed}
+          onProgress={(pct, sec) => {
+            setPercent(pct);
+            updateProgressAction(lesson.id, {
+              percentWatched: pct,
+              lastPositionSec: sec,
+            }).catch(() => {});
+          }}
+          onVideoComplete={() => {
+            if (completed) return;
+            setCompleted(true);
+            setPercent(100);
+            updateProgressAction(lesson.id, { completed: true, percentWatched: 100 })
+              .then(() => toast.success("Lesson complete · +50 XP"))
+              .catch(() => {});
+          }}
+          onQuizPassed={() => {
+            setCompleted(true);
+            setPercent(100);
+          }}
+        />
 
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">
-            {lesson.lessonType}
+            {LESSON_TYPE_LABEL[lessonType]}
           </p>
           <h1 className="mt-1 font-headline text-3xl font-extrabold">{lesson.title}</h1>
           {lesson.description && (
@@ -168,7 +162,7 @@ export function LessonPlayer({
           )}
         </div>
 
-        {lesson.lessonType === "READING" && typeof lesson.body === "string" && lesson.body && (
+        {lessonType === "READING" && typeof lesson.body === "string" && lesson.body && (
           <div className="surface-card p-6">
             <h3 className="mb-3 font-headline text-base font-extrabold">Article</h3>
             <div
@@ -178,7 +172,7 @@ export function LessonPlayer({
           </div>
         )}
 
-        {lesson.lessonType === "ASSIGNMENT" && lesson.body != null && (
+        {lessonType === "ASSIGNMENT" && lesson.body != null && (
           <AssignmentBlock body={lesson.body} />
         )}
 
@@ -267,6 +261,8 @@ export function LessonPlayer({
                 <ul className="space-y-0.5">
                   {m.lessons.map((l) => {
                     const isCurrent = l.id === lesson.id;
+                    const type = normalizeLessonType(l.lessonType);
+                    const Icon = OUTLINE_ICONS[type];
                     return (
                       <li key={l.id}>
                         <Link
@@ -278,9 +274,9 @@ export function LessonPlayer({
                           }`}
                         >
                           {l.completed ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                           ) : (
-                            <PlayCircle className="h-4 w-4 text-on-surface-variant" />
+                            <Icon className="h-4 w-4 shrink-0 text-on-surface-variant" />
                           )}
                           <span className="flex-1 truncate">{l.title}</span>
                           <span className="text-[10px] text-on-surface-variant">
@@ -298,6 +294,145 @@ export function LessonPlayer({
       </aside>
     </div>
   );
+}
+
+function LessonContent({
+  lesson,
+  lessonType,
+  quiz,
+  progress,
+  completed,
+  onProgress,
+  onVideoComplete,
+  onQuizPassed,
+}: {
+  lesson: Lesson;
+  lessonType: LessonType;
+  quiz: SanitizedQuiz | null;
+  progress: Progress | null;
+  completed: boolean;
+  onProgress: (percent: number, lastPositionSec: number) => void;
+  onVideoComplete: () => void;
+  onQuizPassed: () => void;
+}) {
+  if (lessonType === "VIDEO") {
+    const isProcessing =
+      lesson.videoStatus &&
+      lesson.videoStatus !== "READY" &&
+      !lesson.hlsUrl &&
+      !lesson.videoUrl;
+    const hasPlayback = Boolean(lesson.hlsUrl || lesson.videoUrl);
+
+    if (isProcessing) {
+      return (
+        <div className="relative overflow-hidden rounded-3xl bg-black">
+          <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-primary to-primary-container text-white">
+            <div className="text-center">
+              <Loader2 className="mx-auto h-10 w-10 animate-spin" />
+              <p className="mt-3 font-headline text-lg font-bold">Video is processing</p>
+              <p className="text-sm text-white/80">
+                This lesson&apos;s video is still transcoding. Check back shortly.
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (hasPlayback) {
+      return (
+        <div className="relative overflow-hidden rounded-3xl bg-black">
+          <VideoPlayer
+            hlsUrl={lesson.hlsUrl}
+            src={lesson.videoUrl}
+            poster={lesson.videoPosterUrl}
+            captionsUrl={lesson.captionsUrl}
+            startPositionSec={progress?.lastPositionSec ?? 0}
+            className="aspect-video w-full"
+            onSaveProgress={(currentTime, duration) => {
+              if (!duration) return;
+              const pct = Math.round((currentTime / duration) * 100);
+              onProgress(pct, Math.round(currentTime));
+            }}
+            onComplete={onVideoComplete}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div className="surface-card flex aspect-video flex-col items-center justify-center p-8 text-center">
+        <Video className="h-12 w-12 text-on-surface-variant/50" />
+        <p className="mt-3 font-headline text-lg font-bold text-on-surface">No video yet</p>
+        <p className="mt-1 text-sm text-on-surface-variant">
+          Your instructor hasn&apos;t added a video to this lesson.
+        </p>
+      </div>
+    );
+  }
+
+  if (lessonType === "QUIZ") {
+    if (!quiz) {
+      return (
+        <div className="surface-card flex flex-col items-center justify-center p-10 text-center">
+          <HelpCircle className="h-12 w-12 text-on-surface-variant/50" />
+          <p className="mt-3 font-headline text-lg font-bold text-on-surface">Quiz not ready</p>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            This quiz hasn&apos;t been set up yet.
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div className="surface-card overflow-hidden">
+        <QuizRunner
+          lessonId={lesson.id}
+          quiz={quiz}
+          state={lesson.quizState ?? null}
+          alreadyCompleted={completed}
+          onPassed={onQuizPassed}
+        />
+      </div>
+    );
+  }
+
+  if (lessonType === "READING") {
+    return (
+      <div className="surface-card flex items-center gap-4 p-6">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
+          <FileText className="h-7 w-7 text-primary" />
+        </div>
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">Reading</p>
+          <p className="text-sm text-on-surface-variant">
+            {lesson.durationMins > 0
+              ? `Estimated ${lesson.durationMins} min read`
+              : "Article lesson"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (lessonType === "ASSIGNMENT") {
+    return (
+      <div className="surface-card flex items-center gap-4 p-6">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-secondary/10">
+          <ClipboardList className="h-7 w-7 text-secondary" />
+        </div>
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-secondary">Assignment</p>
+          <p className="text-sm text-on-surface-variant">
+            {lesson.durationMins > 0
+              ? `Estimated ${lesson.durationMins} min`
+              : "Complete the task below and mark as done"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 type AssignmentBodyShape = { instructions?: string; allowedTypes?: string; dueDate?: string };

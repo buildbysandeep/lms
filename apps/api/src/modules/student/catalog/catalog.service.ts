@@ -4,8 +4,7 @@ import { notFound, badRequest } from "../../../lib/errors.js";
 import { env } from "../../../env.js";
 import { enrollFreeOrDevCourse } from "../../../lib/commerce.js";
 import { getActiveGateway } from "../../payments/gateway.registry.js";
-import { signMediaUrl, signPlaybackToken } from "../../../lib/signed-media.js";
-import { resolveStreamPlayback } from "../../../lib/media.js";
+import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
 
 /**
  * Resolve playable video URLs for a FREE-PREVIEW lesson on the public course
@@ -15,40 +14,19 @@ import { resolveStreamPlayback } from "../../../lib/media.js";
  */
 async function resolvePreviewVideo(lesson: {
   id: string;
+  videoAssetId?: string | null;
   videoStreamUid: string | null;
   videoHlsUrl: string | null;
   videoStatus: string | null;
   videoKey: string | null;
   videoUrl: string | null;
+  videoPosterUrl?: string | null;
 }): Promise<{ hlsUrl: string | null; videoUrl: string | null }> {
-  let hlsUrl: string | null = null;
-  if (lesson.videoStreamUid) {
-    const playback = await resolveStreamPlayback({
-      streamUid: lesson.videoStreamUid,
-      playbackHlsUrl: lesson.videoHlsUrl,
-      requireSignedUrls: false,
-      status: (lesson.videoStatus as never) ?? "TRANSCODING",
-    });
-    hlsUrl = playback.hlsUrl;
-  }
-  if (hlsUrl) return { hlsUrl, videoUrl: null };
-
-  if (lesson.videoKey) {
-    const token = signPlaybackToken({
-      key: lesson.videoKey,
-      lessonId: lesson.id,
-      subjectId: "preview",
-    });
-    const base = env.API_PUBLIC_URL.replace(/\/$/, "");
-    return { hlsUrl: null, videoUrl: `${base}/api/media/playback/${token}` };
-  }
-  if (lesson.videoUrl) {
-    return {
-      hlsUrl: null,
-      videoUrl: signMediaUrl(lesson.videoUrl, lesson.id, "preview") ?? lesson.videoUrl,
-    };
-  }
-  return { hlsUrl: null, videoUrl: null };
+  const playback = await resolveLessonVideoPlayback(
+    { ...lesson, videoPosterUrl: lesson.videoPosterUrl ?? null },
+    "preview",
+  );
+  return { hlsUrl: playback.hlsUrl, videoUrl: playback.videoUrl };
 }
 
 export type EnrollResult =
@@ -221,11 +199,13 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
               const preview = l.isPreview
                 ? await resolvePreviewVideo({
                     id: l.id,
+                    videoAssetId: l.videoAssetId,
                     videoStreamUid: l.videoStreamUid,
                     videoHlsUrl: l.videoHlsUrl,
                     videoStatus: l.videoStatus,
                     videoKey: l.videoKey,
                     videoUrl: l.videoUrl,
+                    videoPosterUrl: l.videoPosterUrl,
                   })
                 : { hlsUrl: null, videoUrl: null };
               return {

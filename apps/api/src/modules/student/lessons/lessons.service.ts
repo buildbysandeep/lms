@@ -3,7 +3,8 @@ import { badRequest, forbidden, notFound } from "../../../lib/errors.js";
 import dayjs from "dayjs";
 import { env } from "../../../env.js";
 import { signMediaUrl, signPlaybackToken } from "../../../lib/signed-media.js";
-import { publicUrl, resolveStreamPlayback } from "../../../lib/media.js";
+import { publicUrl } from "../../../lib/media.js";
+import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
 import type { Prisma } from "@prisma/client";
 
 type QuizQuestionType = "MCQ" | "TRUE_FALSE" | "SHORT_ANSWER";
@@ -195,26 +196,30 @@ export async function getLesson(studentId: string, lessonId: string) {
     }
   }
 
-  // Prefer a Cloudflare Stream HLS manifest when the lesson video has been
-  // transcoded; fall back to the R2 playback proxy / legacy URL otherwise.
+  // Resolve playable URLs for video lessons (signed HLS, CDN MP4, or R2 proxy).
   let hlsUrl: string | null = null;
   let videoUrl: string | null = null;
   let videoStatus = lesson.videoStatus ?? null;
-  if (lesson.videoStreamUid) {
-    const playback = await resolveStreamPlayback({
-      streamUid: lesson.videoStreamUid,
-      playbackHlsUrl: lesson.videoHlsUrl,
-      requireSignedUrls: false,
-      status: lesson.videoStatus ?? "TRANSCODING",
-    });
-    hlsUrl = playback.hlsUrl;
-  }
-  if (!hlsUrl) {
-    videoUrl = resolveLessonMediaUrl(
-      { key: lesson.videoKey, url: lesson.videoUrl },
-      lesson.id,
+  let videoPosterUrl = lesson.videoPosterUrl ?? null;
+
+  if (lesson.lessonType === "VIDEO") {
+    const playback = await resolveLessonVideoPlayback(
+      {
+        id: lesson.id,
+        videoAssetId: lesson.videoAssetId,
+        videoStreamUid: lesson.videoStreamUid,
+        videoHlsUrl: lesson.videoHlsUrl,
+        videoStatus: lesson.videoStatus,
+        videoKey: lesson.videoKey,
+        videoUrl: lesson.videoUrl,
+        videoPosterUrl: lesson.videoPosterUrl,
+      },
       studentId,
     );
+    hlsUrl = playback.hlsUrl;
+    videoUrl = playback.videoUrl;
+    videoStatus = playback.status ?? lesson.videoStatus ?? null;
+    videoPosterUrl = playback.posterUrl ?? lesson.videoPosterUrl ?? null;
   }
 
   return {
@@ -224,7 +229,7 @@ export async function getLesson(studentId: string, lessonId: string) {
       description: lesson.description,
       videoUrl,
       hlsUrl,
-      videoPosterUrl: lesson.videoPosterUrl ?? null,
+      videoPosterUrl,
       videoStatus,
       resourceUrl: resolveLessonMediaUrl(
         { key: lesson.resourceKey, url: lesson.resourceUrl },

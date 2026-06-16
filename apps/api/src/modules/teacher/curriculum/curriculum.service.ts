@@ -4,10 +4,8 @@ import {
   syncVideoStatus,
   publicUrl,
   getSignedDownloadUrl,
-  resolveStreamPlayback,
 } from "../../../lib/media.js";
-import { signPlaybackToken } from "../../../lib/signed-media.js";
-import { env } from "../../../env.js";
+import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
 import {
   assertCourseOwnership,
   assertLessonOwnership,
@@ -33,74 +31,31 @@ async function resolveResourcePreviewUrl(lesson: {
   return null;
 }
 
-function playbackProxyUrl(key: string, lessonId: string, subjectId: string) {
-  const token = signPlaybackToken({ key, lessonId, subjectId });
-  const base = env.API_PUBLIC_URL.replace(/\/$/, "");
-  return `${base}/api/media/playback/${token}`;
-}
-
 /** Resolve a teacher-previewable playback URL + poster for a lesson video. */
 export async function getLessonVideoPreview(lessonId: string, teacherProfileId: string | null) {
   await assertLessonOwnership(lessonId, teacherProfileId);
   const full = await prisma.courseLesson.findUnique({ where: { id: lessonId } });
   if (!full) throw badRequest("Lesson not found");
 
-  const subjectId = teacherProfileId!;
-  let posterUrl = full.videoPosterUrl;
-  let status = full.videoStatus;
+  const playback = await resolveLessonVideoPlayback(
+    {
+      id: full.id,
+      videoAssetId: full.videoAssetId,
+      videoStreamUid: full.videoStreamUid,
+      videoHlsUrl: full.videoHlsUrl,
+      videoStatus: full.videoStatus,
+      videoKey: full.videoKey,
+      videoUrl: full.videoUrl,
+      videoPosterUrl: full.videoPosterUrl,
+    },
+    teacherProfileId!,
+  );
 
-  if (full.videoAssetId) {
-    await syncVideoStatus(full.videoAssetId).catch(() => {});
-    const asset = await prisma.mediaAsset.findUnique({ where: { id: full.videoAssetId } });
-    if (asset) {
-      posterUrl = asset.thumbnailUrl ?? posterUrl;
-      status = asset.status;
-
-      if (asset.provider === "STREAM" && asset.streamUid) {
-        const playback = await resolveStreamPlayback({
-          streamUid: asset.streamUid,
-          playbackHlsUrl: asset.playbackHlsUrl,
-          requireSignedUrls: asset.requireSignedUrls,
-          status: asset.status,
-        });
-        return { playbackUrl: playback.hlsUrl, posterUrl, status };
-      }
-
-      if (asset.provider === "R2") {
-        if (asset.isPublic) {
-          return { playbackUrl: publicUrl(asset.key), posterUrl, status };
-        }
-        return {
-          playbackUrl: playbackProxyUrl(asset.key, full.id, subjectId),
-          posterUrl,
-          status,
-        };
-      }
-    }
-  }
-
-  if (full.videoStreamUid) {
-    const asset = await prisma.mediaAsset.findFirst({ where: { streamUid: full.videoStreamUid } });
-    const playback = await resolveStreamPlayback({
-      streamUid: full.videoStreamUid,
-      playbackHlsUrl: full.videoHlsUrl,
-      requireSignedUrls: asset?.requireSignedUrls ?? false,
-      status: full.videoStatus ?? "TRANSCODING",
-    });
-    if (playback.hlsUrl) return { playbackUrl: playback.hlsUrl, posterUrl, status };
-  }
-
-  if (full.videoUrl) return { playbackUrl: full.videoUrl, posterUrl, status };
-
-  if (full.videoKey) {
-    return {
-      playbackUrl: playbackProxyUrl(full.videoKey, full.id, subjectId),
-      posterUrl,
-      status,
-    };
-  }
-
-  return { playbackUrl: null, posterUrl, status };
+  return {
+    playbackUrl: playback.hlsUrl ?? playback.videoUrl,
+    posterUrl: playback.posterUrl,
+    status: playback.status,
+  };
 }
 
 export async function getCurriculum(courseId: string, teacherProfileId: string | null) {
