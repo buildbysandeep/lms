@@ -122,3 +122,15 @@ export async function getLessonVideoPreview(request: FastifyRequest) {
   const { lessonId } = request.params as { lessonId: string };
   return service.getLessonVideoPreview(lessonId, teacherId);
 }
+
+export async function listLessonSubmissions(request: FastifyRequest) {
+  const teacherId = request.currentUser!.teacherProfileId!;
+  const { lessonId } = request.params as { lessonId: string };
+  return service.listLessonSubmissions(lessonId, teacherId);
+}
+
+export async function getLessonResourcePreview(request: FastifyRequest) {
+  const teacherId = request.currentUser!.teacherProfileId!;
+  const { lessonId } = request.params as { lessonId: string };
+  return service.getLessonResourcePreview(lessonId, teacherId);
+}

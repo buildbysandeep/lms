@@ -7,6 +7,7 @@
  *   GET  /api/media/uploads/:id    → asset status
  *   DELETE /api/media/uploads/:id  → delete asset (owner only)
  *   GET  /api/media/download/:id   → fresh signed download URL (owner/admin)
+ *   GET  /api/media/preview/:id    → inline signed preview URL (owner/admin)
  */
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import {
   deleteAsset,
   getAsset,
   getSignedDownloadUrl,
+  getSignedPreviewUrl,
   requestVideoUpload,
   confirmVideoUpload,
   syncVideoStatus,
@@ -25,7 +27,7 @@ import {
 import { storageEnabled } from "../../lib/storage.js";
 import { badRequest, forbidden, notFound } from "../../lib/errors.js";
 
-const uploadKind = z.enum(["VIDEO", "IMAGE", "CAPTION", "RESOURCE", "AUDIO"]);
+const uploadKind = z.enum(["VIDEO", "IMAGE", "CAPTION", "RESOURCE", "AUDIO", "SUBMISSION"]);
 
 const requestSchema = z.object({
   kind: uploadKind,
@@ -85,6 +87,13 @@ export async function mediaRoutes(app: FastifyInstance) {
     const user = request.currentUser!;
     const body = requestSchema.parse(request.body);
 
+    if (user.kind === "STUDENT" && body.kind !== "IMAGE" && body.kind !== "SUBMISSION") {
+      throw forbidden("Students may only upload images and assignment submissions");
+    }
+    if (user.kind === "TEACHER" && body.kind === "SUBMISSION") {
+      throw forbidden("Only students may upload assignment submissions");
+    }
+
     // Only images may be marked public; everything else is private by default.
     const isPublic = Boolean(body.isPublic) && PUBLIC_ALLOWED.has(body.kind);
 
@@ -141,6 +150,20 @@ export async function mediaRoutes(app: FastifyInstance) {
     }
     if (asset.status !== "READY") throw badRequest("Asset is not ready");
     const url = await getSignedDownloadUrl(asset.key, asset.originalName ?? undefined);
+    return { url };
+  });
+
+  /** Inline preview URL (opens in browser tab; no forced download). */
+  app.get("/preview/:id", { onRequest: [app.authenticate] }, async (request) => {
+    const user = request.currentUser!;
+    const { id } = request.params as { id: string };
+    const asset = await getAsset(id);
+    if (!asset) throw notFound("Media asset not found");
+    if (asset.ownerUserId && asset.ownerUserId !== user.id && user.kind !== "ADMIN") {
+      throw forbidden("Not your media asset");
+    }
+    if (asset.status !== "READY") throw badRequest("Asset is not ready");
+    const url = await getSignedPreviewUrl(asset.key);
     return { url };
   });
 }

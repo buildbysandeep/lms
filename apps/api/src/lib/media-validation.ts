@@ -11,7 +11,7 @@ import { fileTypeFromBuffer } from "file-type";
 import type { MediaKind } from "@prisma/client";
 import { env } from "../env.js";
 
-export type UploadKind = "VIDEO" | "IMAGE" | "CAPTION" | "RESOURCE" | "AUDIO";
+export type UploadKind = "VIDEO" | "IMAGE" | "CAPTION" | "RESOURCE" | "AUDIO" | "SUBMISSION";
 
 /** MIME allowlists per logical media kind. */
 const ALLOWED_MIME: Record<UploadKind, string[]> = {
@@ -33,6 +33,21 @@ const ALLOWED_MIME: Record<UploadKind, string[]> = {
     "image/png",
     "image/jpeg",
   ],
+  SUBMISSION: [
+    "application/pdf",
+    "application/zip",
+    "application/x-zip-compressed",
+    "text/plain",
+    "text/markdown",
+    "application/json",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+  ],
 };
 
 /** Per-kind max upload size in megabytes (also capped by MEDIA_MAX_UPLOAD_MB). */
@@ -42,10 +57,55 @@ const MAX_MB: Record<UploadKind, number> = {
   AUDIO: 512,
   CAPTION: 2,
   RESOURCE: 200,
+  SUBMISSION: 10,
 };
 
 /** Extensions we accept that file-type cannot sniff (text-based formats). */
-const TEXT_LIKE_KINDS: UploadKind[] = ["CAPTION"];
+const TEXT_LIKE_KINDS: UploadKind[] = ["CAPTION", "SUBMISSION"];
+
+const EXT_MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  zip: "application/zip",
+  txt: "text/plain",
+  md: "text/markdown",
+  json: "application/json",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+export function mimeFromFileName(name?: string | null): string | null {
+  if (!name) return null;
+  const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
+  return ext ? EXT_MIME[ext] ?? null : null;
+}
+
+/** Resolve a browser-provided MIME type, falling back to the file extension. */
+export function resolveUploadContentType(
+  kind: UploadKind,
+  contentType: string,
+  originalName?: string,
+): string | ValidationError {
+  const declared = contentType?.trim().toLowerCase() || "";
+  if (declared && declared !== "application/octet-stream" && isAllowedMime(kind, declared)) {
+    return declared;
+  }
+  const fromName = mimeFromFileName(originalName);
+  if (fromName && isAllowedMime(kind, fromName)) return fromName;
+  if (declared && isAllowedMime(kind, declared)) return declared;
+  return {
+    ok: false,
+    message: `Could not determine an allowed file type for ${kind.toLowerCase()} upload${
+      originalName ? ` (${originalName})` : ""
+    }`,
+  };
+}
 
 export function maxBytesForKind(kind: UploadKind): number {
   const perKind = MAX_MB[kind];

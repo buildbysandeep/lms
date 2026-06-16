@@ -15,6 +15,25 @@ type LessonData = {
     videoPosterUrl: string | null;
     videoStatus: string | null;
     resourceUrl: string | null;
+    resources?: Array<{
+      id: string;
+      name: string;
+      contentType: string | null;
+      previewUrl: string | null;
+      downloadUrl: string | null;
+      isImage: boolean;
+      isPdf: boolean;
+    }>;
+    assignment?: { instructions?: string; allowedTypes?: string; dueDate?: string } | null;
+    submission?: {
+      id: string;
+      fileName: string;
+      contentType: string;
+      sizeBytes: number;
+      submittedAt: string;
+      previewUrl: string;
+      downloadUrl: string;
+    } | null;
     captionsUrl: string | null;
     durationMins: number;
     lessonType: string;

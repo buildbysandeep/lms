@@ -39,6 +39,15 @@ export async function submitQuiz(request: FastifyRequest) {
   return service.submitQuiz(studentId, id, body.answers);
 }
 
+const submissionSchema = z.object({ assetId: z.string().min(1).max(64) });
+
+export async function submitAssignment(request: FastifyRequest) {
+  const { id } = request.params as { id: string };
+  const studentId = request.currentUser!.studentProfileId!;
+  const body = submissionSchema.parse(request.body ?? {});
+  return service.submitAssignment(studentId, id, body.assetId);
+}
+
 export async function startQuiz(request: FastifyRequest) {
   const { id } = request.params as { id: string };
   const studentId = request.currentUser!.studentProfileId!;

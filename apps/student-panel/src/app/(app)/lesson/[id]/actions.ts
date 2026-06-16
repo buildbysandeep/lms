@@ -60,3 +60,17 @@ export type QuizStartResult =
 export async function startQuizAction(lessonId: string) {
   return apiPost<QuizStartResult>(`/api/student/lessons/${lessonId}/quiz/start`, {});
 }
+
+export type LessonSubmission = {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  submittedAt: string;
+  previewUrl: string;
+  downloadUrl: string;
+};
+
+export async function submitAssignmentAction(lessonId: string, assetId: string) {
+  return apiPost<LessonSubmission>(`/api/student/lessons/${lessonId}/submission`, { assetId });
+}

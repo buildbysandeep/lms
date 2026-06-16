@@ -45,11 +45,13 @@ export async function apiFetch<T = unknown>(path: string, opts: FetchOptions = {
       data && typeof data === "object" && "error" in data
         ? (data as { error: unknown }).error
         : undefined;
+    const messageField =
+      data && typeof data === "object" && "message" in data
+        ? (data as { message: unknown }).message
+        : undefined;
     const msg =
+      (typeof messageField === "string" && messageField) ||
       (typeof errField === "string" && errField) ||
-      (data && typeof data === "object" && "message" in data
-        ? String((data as { message: unknown }).message)
-        : undefined) ||
       res.statusText ||
       "Request failed";
     const codeField =

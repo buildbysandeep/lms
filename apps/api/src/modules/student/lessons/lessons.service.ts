@@ -5,6 +5,12 @@ import { env } from "../../../env.js";
 import { signMediaUrl, signPlaybackToken } from "../../../lib/signed-media.js";
 import { publicUrl } from "../../../lib/media.js";
 import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
+import {
+  parseAssignmentBody,
+  resolveLessonResources,
+  resolveSubmissionUrls,
+  isExtensionAllowed,
+} from "../../../lib/lesson-resources.js";
 import type { Prisma } from "@prisma/client";
 
 type QuizQuestionType = "MCQ" | "TRUE_FALSE" | "SHORT_ANSWER";
@@ -222,6 +228,45 @@ export async function getLesson(studentId: string, lessonId: string) {
     videoPosterUrl = playback.posterUrl ?? lesson.videoPosterUrl ?? null;
   }
 
+  const resources = await resolveLessonResources(
+    {
+      id: lesson.id,
+      resourceKey: lesson.resourceKey,
+      resourceUrl: lesson.resourceUrl,
+    },
+    studentId,
+  );
+
+  const assignment = lesson.lessonType === "ASSIGNMENT" ? parseAssignmentBody(lesson.body) : null;
+
+  const existingSubmission = await prisma.lessonSubmission.findUnique({
+    where: { studentId_lessonId: { studentId, lessonId } },
+    include: { asset: true },
+  });
+  let submission: {
+    id: string;
+    fileName: string;
+    contentType: string;
+    sizeBytes: number;
+    submittedAt: string;
+    previewUrl: string;
+    downloadUrl: string;
+  } | null = null;
+  if (existingSubmission?.asset) {
+    const urls = await resolveSubmissionUrls(lesson.id, studentId, {
+      key: existingSubmission.asset.key,
+      fileName: existingSubmission.fileName,
+    });
+    submission = {
+      id: existingSubmission.id,
+      fileName: existingSubmission.fileName,
+      contentType: existingSubmission.contentType,
+      sizeBytes: existingSubmission.sizeBytes,
+      submittedAt: existingSubmission.submittedAt.toISOString(),
+      ...urls,
+    };
+  }
+
   return {
     lesson: {
       id: lesson.id,
@@ -231,11 +276,9 @@ export async function getLesson(studentId: string, lessonId: string) {
       hlsUrl,
       videoPosterUrl,
       videoStatus,
-      resourceUrl: resolveLessonMediaUrl(
-        { key: lesson.resourceKey, url: lesson.resourceUrl },
-        lesson.id,
-        studentId,
-      ),
+      resources,
+      assignment,
+      submission,
       captionsUrl: resolveLessonMediaUrl(
         { key: lesson.captionsKey, url: lesson.captionsUrl },
         lesson.id,
@@ -286,6 +329,80 @@ export async function getLesson(studentId: string, lessonId: string) {
     })),
     prev,
     next,
+  };
+}
+
+export async function submitAssignment(studentId: string, lessonId: string, assetId: string) {
+  const lesson = await prisma.courseLesson.findUnique({
+    where: { id: lessonId },
+    include: { module: { select: { courseId: true } } },
+  });
+  if (!lesson) throw notFound("Lesson not found");
+  if (lesson.lessonType !== "ASSIGNMENT") throw badRequest("This lesson is not an assignment");
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { studentId_courseId: { studentId, courseId: lesson.module.courseId } },
+  });
+  if (!enrollment && !lesson.isPreview) throw forbidden("You must be enrolled in this course");
+
+  const student = await prisma.studentProfile.findUnique({
+    where: { id: studentId },
+    select: { userId: true },
+  });
+  if (!student) throw notFound("Student not found");
+
+  const asset = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
+  if (!asset || asset.kind !== "SUBMISSION") {
+    throw badRequest("Invalid submission file");
+  }
+  if (asset.status !== "READY") {
+    throw badRequest(
+      asset.status === "SCANNING"
+        ? "File is still being scanned — try again in a few seconds"
+        : "Submission file is not ready yet",
+    );
+  }
+  if (asset.ownerUserId && asset.ownerUserId !== student.userId) {
+    throw forbidden("This file belongs to another user");
+  }
+
+  const assignment = parseAssignmentBody(lesson.body);
+  const fileName = asset.originalName ?? "submission";
+  if (!isExtensionAllowed(fileName, assignment?.allowedTypes)) {
+    throw badRequest("This file type is not allowed for this assignment");
+  }
+
+  const row = await prisma.lessonSubmission.upsert({
+    where: { studentId_lessonId: { studentId, lessonId } },
+    create: {
+      studentId,
+      lessonId,
+      assetId: asset.id,
+      fileName,
+      contentType: asset.contentType,
+      sizeBytes: asset.sizeBytes,
+    },
+    update: {
+      assetId: asset.id,
+      fileName,
+      contentType: asset.contentType,
+      sizeBytes: asset.sizeBytes,
+      submittedAt: new Date(),
+    },
+  });
+
+  const urls = await resolveSubmissionUrls(lessonId, studentId, {
+    key: asset.key,
+    fileName: row.fileName,
+  });
+
+  return {
+    id: row.id,
+    fileName: row.fileName,
+    contentType: row.contentType,
+    sizeBytes: row.sizeBytes,
+    submittedAt: row.submittedAt.toISOString(),
+    ...urls,
   };
 }
 

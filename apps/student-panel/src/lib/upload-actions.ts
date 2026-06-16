@@ -2,7 +2,7 @@
 
 import { apiPost } from "@/lib/api";
 
-export type UploadKind = "IMAGE" | "RESOURCE";
+export type UploadKind = "IMAGE" | "RESOURCE" | "SUBMISSION";
 
 export type PresignResult = {
   assetId: string;

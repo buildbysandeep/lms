@@ -2,22 +2,14 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  FileText,
-  Download,
-  ArrowLeft,
-  ArrowRight,
-  Loader2,
-  HelpCircle,
-  ClipboardList,
-  Video,
-  type LucideIcon,
-} from "lucide-react";
+import { CheckCircle2, FileText, ArrowLeft, ArrowRight, Loader2, HelpCircle, ClipboardList, Video, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { updateProgressAction } from "./actions";
 import { VideoPlayer } from "@/components/media/video-player";
 import { QuizRunner, type QuizState, type SanitizedQuiz } from "@/components/lesson/quiz-runner";
+import { ResourceGrid, type LessonResource } from "@/components/lesson/resource-grid";
+import { AssignmentSubmission } from "@/components/lesson/assignment-submission";
+import type { LessonSubmission } from "./actions";
 
 type LessonType = "VIDEO" | "READING" | "QUIZ" | "ASSIGNMENT";
 
@@ -30,6 +22,9 @@ type Lesson = {
   videoPosterUrl?: string | null;
   videoStatus?: string | null;
   resourceUrl: string | null;
+  resources?: LessonResource[];
+  assignment?: { instructions?: string; allowedTypes?: string; dueDate?: string } | null;
+  submission?: LessonSubmission | null;
   captionsUrl: string | null;
   durationMins: number;
   lessonType: LessonType | string;
@@ -176,6 +171,19 @@ export function LessonPlayer({
           <AssignmentBlock body={lesson.body} />
         )}
 
+        {lesson.resources && lesson.resources.length > 0 && (
+          <ResourceGrid resources={lesson.resources} />
+        )}
+
+        {lessonType === "ASSIGNMENT" && (
+          <AssignmentSubmission
+            lessonId={lesson.id}
+            allowedTypes={lesson.assignment?.allowedTypes}
+            dueDate={lesson.assignment?.dueDate}
+            initial={lesson.submission ?? null}
+          />
+        )}
+
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={markCompleted}
@@ -189,16 +197,6 @@ export function LessonPlayer({
             <CheckCircle2 className="h-4 w-4" />
             {completed ? "Completed" : pending ? "Saving…" : "Mark as complete"}
           </button>
-          {lesson.resourceUrl && (
-            <a
-              href={lesson.resourceUrl}
-              target="_blank"
-              rel="noopener"
-              className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm font-bold hover:bg-surface-container-high"
-            >
-              <Download className="h-4 w-4" /> Resources
-            </a>
-          )}
           <Link
             href={`/learn/${courseId}`}
             className="ml-auto inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm font-semibold hover:bg-surface-container-high"

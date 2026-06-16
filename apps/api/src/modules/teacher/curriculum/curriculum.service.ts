@@ -4,8 +4,10 @@ import {
   syncVideoStatus,
   publicUrl,
   getSignedDownloadUrl,
+  getSignedPreviewUrl,
 } from "../../../lib/media.js";
 import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
+import { resolveSubmissionUrls } from "../../../lib/lesson-resources.js";
 import {
   assertCourseOwnership,
   assertLessonOwnership,
@@ -55,6 +57,69 @@ export async function getLessonVideoPreview(lessonId: string, teacherProfileId: 
     playbackUrl: playback.hlsUrl ?? playback.videoUrl,
     posterUrl: playback.posterUrl,
     status: playback.status,
+  };
+}
+
+/** List student submissions for an assignment lesson (lesson-wise view for teachers). */
+export async function listLessonSubmissions(lessonId: string, teacherProfileId: string | null) {
+  const lesson = await assertLessonOwnership(lessonId, teacherProfileId);
+  if (lesson.lessonType !== "ASSIGNMENT") {
+    return { lessonId, lessonTitle: lesson.title, submissions: [] as const };
+  }
+
+  const rows = await prisma.lessonSubmission.findMany({
+    where: { lessonId },
+    orderBy: { submittedAt: "desc" },
+    include: {
+      student: { include: { user: { select: { name: true, email: true } } } },
+      asset: true,
+    },
+  });
+
+  const submissions = await Promise.all(
+    rows.map(async (row) => {
+      const urls = await resolveSubmissionUrls(lessonId, teacherProfileId!, {
+        key: row.asset.key,
+        fileName: row.fileName,
+      });
+      return {
+        id: row.id,
+        studentId: row.studentId,
+        studentName: row.student.user.name,
+        studentEmail: row.student.user.email,
+        fileName: row.fileName,
+        contentType: row.contentType,
+        sizeBytes: row.sizeBytes,
+        submittedAt: row.submittedAt.toISOString(),
+        ...urls,
+      };
+    }),
+  );
+
+  return { lessonId, lessonTitle: lesson.title, submissions };
+}
+
+/** Signed preview + download URLs for a lesson's downloadable resource (teacher). */
+export async function getLessonResourcePreview(lessonId: string, teacherProfileId: string | null) {
+  const lesson = await assertLessonOwnership(lessonId, teacherProfileId);
+  if (!lesson.resourceKey && !lesson.resourceUrl) {
+    return { name: null, previewUrl: null, downloadUrl: null };
+  }
+  const name =
+    lesson.resourceKey?.split("/").pop() ??
+    lesson.resourceUrl?.split("/").pop() ??
+    "resource";
+  if (lesson.resourceKey) {
+    return {
+      name,
+      previewUrl: await getSignedPreviewUrl(lesson.resourceKey),
+      downloadUrl: await getSignedDownloadUrl(lesson.resourceKey, name),
+    };
+  }
+  return {
+    name,
+    previewUrl: lesson.resourceUrl,
+    downloadUrl: lesson.resourceUrl,
   };
 }
 

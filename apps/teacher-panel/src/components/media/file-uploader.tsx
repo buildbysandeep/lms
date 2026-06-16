@@ -3,28 +3,36 @@
 /**
  * FileUploader — small presigned-PUT uploader for non-video assets
  * (captions .vtt/.srt and downloadable resources like PDF/zip/code).
- *
- * Flow: requestUploadAction (presign) → PUT to R2 → confirmUploadAction
- * (HEAD-verify + AV scan + mark READY). On success it returns the stored
- * object `key` (and public `url` when applicable) to the parent so it can be
- * persisted on the lesson.
  */
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, FileUp, Loader2, X } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, FileArchive, FileText, FileUp, ImageIcon, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   requestUploadAction,
   confirmUploadAction,
   getAssetDownloadUrlAction,
+  getAssetPreviewUrlAction,
+  getLessonResourcePreviewAction,
   type UploadKind,
 } from "@/lib/upload-actions";
+import { mimeFromFileName } from "@/lib/mime";
 
-export type UploadedFile = { key: string; url: string | null; name: string; assetId?: string };
+export type UploadedFile = {
+  key: string;
+  url: string | null;
+  name: string;
+  assetId?: string;
+  previewUrl?: string | null;
+  downloadUrl?: string | null;
+};
 
-function isImageFile(file: { name: string; type?: string; url?: string | null }) {
+function isImageFile(file: { name: string; type?: string }) {
   if (file.type?.startsWith("image/")) return true;
-  if (file.url && /\.(png|jpe?g|gif|webp|svg|avif)(\?|$)/i.test(file.url)) return true;
   return /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(file.name);
+}
+
+function isPdfFile(name: string) {
+  return /\.pdf$/i.test(name);
 }
 
 function fileFromCurrent(current?: { name?: string | null; url?: string | null; key?: string | null } | null) {
@@ -33,7 +41,13 @@ function fileFromCurrent(current?: { name?: string | null; url?: string | null; 
     current.name && current.name !== "resource"
       ? current.name
       : (current.key?.split("/").pop() ?? current.url?.split("/").pop() ?? "file");
-  return { key: current.key ?? "", url: current.url ?? null, name };
+  return {
+    key: current.key ?? "",
+    url: current.url ?? null,
+    name,
+    previewUrl: current.url ?? null,
+    downloadUrl: current.url ?? null,
+  };
 }
 
 export function FileUploader({
@@ -41,15 +55,20 @@ export function FileUploader({
   accept,
   label,
   current,
+  lessonId,
   onUploaded,
   onClear,
+  onUploadingChange,
 }: {
   kind: Extract<UploadKind, "CAPTION" | "RESOURCE">;
   accept: string;
   label: string;
   current?: { name?: string | null; url?: string | null; key?: string | null } | null;
+  /** When set (RESOURCE), reload signed preview/download URLs for an existing key. */
+  lessonId?: string;
   onUploaded: (file: UploadedFile) => void;
   onClear?: () => void;
+  onUploadingChange?: (busy: boolean) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const previewRef = useRef<string | null>(null);
@@ -59,8 +78,40 @@ export function FileUploader({
   const [done, setDone] = useState<UploadedFile | null>(() => fileFromCurrent(current));
 
   useEffect(() => {
+    onUploadingChange?.(busy);
+  }, [busy, onUploadingChange]);
+
+  useEffect(() => {
     setDone(fileFromCurrent(current));
   }, [current?.name, current?.url, current?.key]);
+
+  // Load signed preview/download URLs when reopening a lesson with a stored resource key.
+  useEffect(() => {
+    if (kind !== "RESOURCE" || !lessonId || !current?.key) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const urls = await getLessonResourcePreviewAction(lessonId);
+        if (cancelled || !urls.previewUrl) return;
+        setDone((prev) =>
+          prev
+            ? { ...prev, previewUrl: urls.previewUrl, downloadUrl: urls.downloadUrl, name: urls.name ?? prev.name }
+            : {
+                key: current.key ?? "",
+                url: urls.previewUrl,
+                name: urls.name ?? "resource",
+                previewUrl: urls.previewUrl,
+                downloadUrl: urls.downloadUrl,
+              },
+        );
+      } catch {
+        /* preview optional */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, lessonId, current?.key]);
 
   useEffect(
     () => () => {
@@ -88,14 +139,18 @@ export function FileUploader({
     setPreviewUrl(objectUrl);
   }
 
-  async function resolvePreviewUrl(assetId: string, file: File, publicUrl: string | null) {
-    if (publicUrl) return publicUrl;
-    if (!isImageFile({ name: file.name, type: file.type })) return null;
+  async function resolveAssetUrls(assetId: string, fileName: string, publicUrl: string | null) {
+    if (publicUrl) {
+      return { previewUrl: publicUrl, downloadUrl: publicUrl };
+    }
     try {
-      const dl = await getAssetDownloadUrlAction(assetId);
-      return dl.url;
+      const [preview, download] = await Promise.all([
+        getAssetPreviewUrlAction(assetId),
+        getAssetDownloadUrlAction(assetId),
+      ]);
+      return { previewUrl: preview.url, downloadUrl: download.url };
     } catch {
-      return previewRef.current;
+      return { previewUrl: null, downloadUrl: null };
     }
   }
 
@@ -121,21 +176,27 @@ export function FileUploader({
     setPct(0);
     setLocalPreview(file);
     try {
+      const contentType = mimeFromFileName(file.name, file.type);
       const ticket = await requestUploadAction({
         kind,
-        contentType: file.type || (kind === "CAPTION" ? "text/vtt" : "application/octet-stream"),
+        contentType,
         sizeBytes: file.size,
         originalName: file.name,
       });
       await putWithProgress(ticket.uploadUrl, file, ticket.headers);
       const confirmed = await confirmUploadAction(ticket.assetId);
-      const preview = await resolvePreviewUrl(confirmed.assetId, file, confirmed.url);
+      const urls =
+        kind === "RESOURCE"
+          ? await resolveAssetUrls(confirmed.assetId, file.name, confirmed.url)
+          : { previewUrl: confirmed.url, downloadUrl: confirmed.url };
       clearLocalPreview();
       const result: UploadedFile = {
         key: confirmed.key,
-        url: preview ?? confirmed.url,
+        url: urls.previewUrl ?? confirmed.url,
         name: file.name,
         assetId: confirmed.assetId,
+        previewUrl: urls.previewUrl,
+        downloadUrl: urls.downloadUrl,
       };
       setDone(result);
       onUploaded(result);
@@ -150,22 +211,53 @@ export function FileUploader({
   }
 
   if (done) {
-    const imagePreviewUrl = isImageFile(done) ? done.url : null;
+    const showPreview = kind === "RESOURCE" && Boolean(done.previewUrl || done.downloadUrl);
+    const thumb = done.previewUrl && isImageFile({ name: done.name }) ? done.previewUrl : null;
+
     return (
       <div className="space-y-2">
-        {imagePreviewUrl && (
-          <div className="relative overflow-hidden rounded-xl border border-outline-variant/40">
+        {thumb && (
+          <div className="overflow-hidden rounded-xl border border-outline-variant/40">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={imagePreviewUrl}
-              alt={done.name}
-              className="max-h-56 w-full bg-surface-container-lowest object-contain"
-            />
+            <img src={thumb} alt={done.name} className="max-h-48 w-full bg-surface-container-lowest object-contain" />
           </div>
         )}
-        <div className="flex items-center gap-2 rounded-lg border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-sm">
+        {showPreview && !thumb && (
+          <div className="flex items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              {isPdfFile(done.name) ? (
+                <FileText className="h-6 w-6 text-primary" />
+              ) : isImageFile({ name: done.name }) ? (
+                <ImageIcon className="h-6 w-6 text-primary" />
+              ) : (
+                <FileArchive className="h-6 w-6 text-primary" />
+              )}
+            </div>
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{done.name}</p>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-outline-variant/50 bg-surface-container-lowest px-3 py-2 text-sm">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span className="flex-1 truncate font-medium">{done.name}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{done.name}</span>
+          {showPreview && done.previewUrl && (
+            <a
+              href={done.previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20"
+            >
+              <ExternalLink className="h-3.5 w-3.5" /> Preview
+            </a>
+          )}
+          {showPreview && done.downloadUrl && (
+            <a
+              href={done.downloadUrl}
+              download={done.name}
+              className="inline-flex items-center gap-1 rounded-md border border-outline-variant/50 px-2.5 py-1 text-xs font-bold hover:bg-surface-container-high"
+            >
+              <Download className="h-3.5 w-3.5" /> Download
+            </a>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -186,13 +278,9 @@ export function FileUploader({
   return (
     <div className="space-y-2">
       {previewUrl && (
-        <div className="relative overflow-hidden rounded-xl border border-outline-variant/40">
+        <div className="overflow-hidden rounded-xl border border-outline-variant/40">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={previewUrl}
-            alt="Upload preview"
-            className="max-h-56 w-full bg-surface-container-lowest object-contain"
-          />
+          <img src={previewUrl} alt="Upload preview" className="max-h-48 w-full bg-surface-container-lowest object-contain" />
         </div>
       )}
       <button

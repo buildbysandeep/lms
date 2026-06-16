@@ -25,6 +25,7 @@ import {
 import {
   validateUploadRequest,
   toMediaKind,
+  resolveUploadContentType,
   type UploadKind,
 } from "./media-validation.js";
 import { scanObject, avScanningConfigured } from "./av-scan.js";
@@ -50,6 +51,7 @@ const KIND_FOLDER: Record<UploadKind, string> = {
   AUDIO: "audio",
   CAPTION: "captions",
   RESOURCE: "resources",
+  SUBMISSION: "submissions",
 };
 
 /** Build a collision-resistant, namespaced object key. */
@@ -77,9 +79,18 @@ export async function requestUpload(input: RequestUploadInput) {
   if (!storageEnabled) {
     throw badRequest("Media uploads are not available — object storage is not configured");
   }
+  const resolvedContentType = resolveUploadContentType(
+    input.kind,
+    input.contentType,
+    input.originalName,
+  );
+  if (typeof resolvedContentType !== "string") {
+    throw badRequest(resolvedContentType.message);
+  }
+
   const validation = validateUploadRequest({
     kind: input.kind,
-    contentType: input.contentType,
+    contentType: resolvedContentType,
     sizeBytes: input.sizeBytes,
   });
   if (!validation.ok) throw badRequest(validation.message);
@@ -88,7 +99,7 @@ export async function requestUpload(input: RequestUploadInput) {
 
   const { url, expiresIn } = await createUploadUrl({
     key,
-    contentType: input.contentType,
+    contentType: resolvedContentType,
     contentLength: input.sizeBytes,
   });
 
@@ -98,7 +109,7 @@ export async function requestUpload(input: RequestUploadInput) {
       bucket: process.env.R2_BUCKET ?? "",
       kind: toMediaKind(input.kind) as MediaKind,
       status: "PENDING",
-      contentType: input.contentType,
+      contentType: resolvedContentType,
       sizeBytes: input.sizeBytes,
       originalName: input.originalName ?? null,
       ownerUserId: input.ownerUserId ?? null,
@@ -113,7 +124,7 @@ export async function requestUpload(input: RequestUploadInput) {
     uploadUrl: url,
     expiresIn,
     method: "PUT" as const,
-    headers: { "Content-Type": input.contentType },
+    headers: { "Content-Type": resolvedContentType },
   };
 }
 
@@ -212,6 +223,11 @@ export function resolveAssetUrl(asset: {
 /** Get a fresh, time-limited download URL for a private object (e.g. resources). */
 export async function getSignedDownloadUrl(key: string, downloadFilename?: string) {
   return createDownloadUrl({ key, downloadFilename });
+}
+
+/** Inline preview URL (no Content-Disposition attachment) for opening in a new tab. */
+export async function getSignedPreviewUrl(key: string) {
+  return createDownloadUrl({ key });
 }
 
 export async function deleteAsset(assetId: string, ownerUserId?: string) {

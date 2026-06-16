@@ -46,9 +46,24 @@ export async function deleteUploadAction(assetId: string): Promise<void> {
   await apiDelete(`/api/media/uploads/${assetId}`);
 }
 
-/** Fresh signed download URL for a private uploaded asset (e.g. resource images). */
+/** Fresh signed download URL for a private uploaded asset (attachment). */
 export async function getAssetDownloadUrlAction(assetId: string): Promise<{ url: string }> {
   return apiGet<{ url: string }>(`/api/media/download/${assetId}`);
+}
+
+/** Inline preview URL for a private uploaded asset (opens in browser tab). */
+export async function getAssetPreviewUrlAction(assetId: string): Promise<{ url: string }> {
+  return apiGet<{ url: string }>(`/api/media/preview/${assetId}`);
+}
+
+export type LessonResourceUrls = {
+  name: string | null;
+  previewUrl: string | null;
+  downloadUrl: string | null;
+};
+
+export async function getLessonResourcePreviewAction(lessonId: string): Promise<LessonResourceUrls> {
+  return apiGet<LessonResourceUrls>(`/api/teacher/lessons/${lessonId}/resource/preview`);
 }
 
 // ---------------------------------------------------------------------------

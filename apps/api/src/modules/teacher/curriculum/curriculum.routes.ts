@@ -17,4 +17,6 @@ export async function teacherCurriculumRoutes(app: FastifyInstance) {
   app.post("/lessons/:lessonId/video", (req) => controller.attachLessonVideo(req));
   app.get("/lessons/:lessonId/video/status", (req) => controller.refreshLessonVideo(req));
   app.get("/lessons/:lessonId/video/preview", (req) => controller.getLessonVideoPreview(req));
+  app.get("/lessons/:lessonId/submissions", (req) => controller.listLessonSubmissions(req));
+  app.get("/lessons/:lessonId/resource/preview", (req) => controller.getLessonResourcePreview(req));
 }

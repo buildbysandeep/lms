@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { VideoUploader } from "@/components/media/video-uploader";
 import { FileUploader } from "@/components/media/file-uploader";
 import { QuizBuilder, emptyQuizBody, type QuizBody } from "./quiz-builder";
+import { SubmissionPanel } from "./submission-panel";
 import { RichTextEditor } from "./rich-text-editor";
 import { updateLessonAction, type LessonPayload } from "@/app/(dashboard)/courses/actions";
 
@@ -99,8 +100,36 @@ export function LessonEditor({
   );
 
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [fileUploadBusy, setFileUploadBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstRender = useRef(true);
+
+  const tryClose = useCallback(() => {
+    if (fileUploadBusy) {
+      toast.error("Please wait for the upload to finish");
+      return;
+    }
+    onClose();
+  }, [fileUploadBusy, onClose]);
+
+  const persistResource = useCallback(
+    async (key: string | null) => {
+      setSaveState("saving");
+      try {
+        await updateLessonAction(lesson.id, courseId, {
+          resourceKey: key,
+          resourceUrl: null,
+        });
+        setSaveState("saved");
+        onSaved();
+      } catch (e) {
+        setSaveState("error");
+        toast.error(e instanceof Error ? e.message : "Failed to save resource");
+        throw e;
+      }
+    },
+    [lesson.id, courseId, onSaved],
+  );
 
   const buildPayload = useCallback((): LessonPayload => {
     const payload: LessonPayload = {
@@ -122,8 +151,16 @@ export function LessonEditor({
       payload.captionsKey = captions?.key || null;
       payload.captionsUrl = captions?.url || null;
     }
-    payload.resourceUrl = resource?.url || null;
-    payload.resourceKey = resource?.key || null;
+    if (resource?.key) {
+      payload.resourceKey = resource.key;
+      payload.resourceUrl = null;
+    } else if (resource?.url) {
+      payload.resourceUrl = resource.url;
+      payload.resourceKey = null;
+    } else {
+      payload.resourceUrl = null;
+      payload.resourceKey = null;
+    }
     return payload;
   }, [
     title,
@@ -192,7 +229,7 @@ export function LessonEditor({
         type="button"
         aria-label="Close editor"
         className="flex-1 bg-black/40 backdrop-blur-sm"
-        onClick={onClose}
+        onClick={tryClose}
       />
       {/* Drawer */}
       <div className="flex h-full w-full max-w-2xl flex-col bg-surface-container-lowest shadow-2xl">
@@ -204,7 +241,7 @@ export function LessonEditor({
           <SaveBadge state={saveState} />
           <button
             type="button"
-            onClick={onClose}
+            onClick={tryClose}
             className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container"
             aria-label="Close"
           >
@@ -324,6 +361,9 @@ export function LessonEditor({
                   />
                 </Field>
               </div>
+              <Field label="Student submissions" hint="Uploaded files from enrolled students (per student, per lesson)">
+                <SubmissionPanel lessonId={lesson.id} />
+              </Field>
             </div>
           )}
 
@@ -333,13 +373,21 @@ export function LessonEditor({
               kind="RESOURCE"
               accept=".pdf,.zip,.doc,.docx,.ppt,.pptx,.txt,.md,.json,.png,.jpg"
               label="Upload resource"
+              lessonId={lesson.id}
               current={
                 resource
                   ? { name: resource.name, url: resource.url, key: resource.key || undefined }
                   : null
               }
-              onUploaded={(f) => setResource(f)}
-              onClear={() => setResource(null)}
+              onUploadingChange={setFileUploadBusy}
+              onUploaded={async (f) => {
+                setResource({ key: f.key, url: null, name: f.name });
+                await persistResource(f.key);
+              }}
+              onClear={async () => {
+                setResource(null);
+                await persistResource(null);
+              }}
             />
           </Field>
 
@@ -381,14 +429,16 @@ export function LessonEditor({
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={tryClose}
               className="rounded-xl border border-outline-variant/50 px-4 py-2.5 text-sm font-bold text-on-surface-variant hover:bg-surface-container"
             >
               Close
             </button>
             <button
               type="button"
+              disabled={fileUploadBusy}
               onClick={async () => {
+                if (fileUploadBusy) return;
                 await save(true);
                 onClose();
               }}

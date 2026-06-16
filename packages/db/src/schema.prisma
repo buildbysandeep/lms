@@ -247,6 +247,7 @@ model StudentProfile {
   supportTickets  SupportTicket[]
   qnaVotes        QnAThreadVote[]
   quizAttempts    QuizAttempt[]
+  lessonSubmissions LessonSubmission[]
 
   @@index([userId])
 }
@@ -454,6 +455,7 @@ model CourseLesson {
   module    CourseModule     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   progress  LessonProgress[]
   quizAttempts QuizAttempt[]
+  submissions LessonSubmission[]
 
   @@index([moduleId])
 }
@@ -477,6 +479,27 @@ model QuizAttempt {
 
   @@unique([studentId, lessonId])
   @@index([lessonId])
+}
+
+/// Student work uploaded for an assignment lesson (one row per student per lesson).
+model LessonSubmission {
+  id          String   @id @default(cuid())
+  studentId   String
+  lessonId    String
+  assetId     String
+  fileName    String
+  contentType String
+  sizeBytes   Int
+  submittedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson  CourseLesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  asset   MediaAsset     @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@unique([studentId, lessonId])
+  @@index([lessonId])
+  @@index([studentId])
 }
 
 model CourseFlag {
@@ -852,6 +875,7 @@ enum MediaKind {
   CAPTION
   RESOURCE
   AUDIO
+  SUBMISSION
 }
 
 enum MediaStatus {
@@ -915,6 +939,8 @@ model MediaAsset {
   metadata     Json?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+
+  lessonSubmissions LessonSubmission[]
 
   @@index([ownerUserId])
   @@index([kind])

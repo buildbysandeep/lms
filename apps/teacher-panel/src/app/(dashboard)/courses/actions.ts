@@ -135,3 +135,24 @@ export async function fetchCategoriesAction() {
     method: "GET",
   });
 }
+
+export type TeacherSubmission = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  submittedAt: string;
+  previewUrl: string;
+  downloadUrl: string;
+};
+
+export async function listLessonSubmissionsAction(lessonId: string) {
+  return apiFetch<{
+    lessonId: string;
+    lessonTitle: string;
+    submissions: TeacherSubmission[];
+  }>(`/api/teacher/lessons/${lessonId}/submissions`, { method: "GET" });
+}
