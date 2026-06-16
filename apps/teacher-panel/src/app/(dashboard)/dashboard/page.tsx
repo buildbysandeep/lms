@@ -1,9 +1,11 @@
 import { apiGet } from "@/lib/api";
+import { getSession } from "@/lib/auth";
 import { formatCurrency, formatNumber, initials, relativeTime } from "@lms/ui";
 import {
   ArrowUpRight,
   BookOpen,
   DollarSign,
+  ShieldAlert,
   Star,
   Users,
 } from "lucide-react";
@@ -43,11 +45,43 @@ type Dashboard = {
 };
 
 export default async function DashboardPage() {
-  const data = await apiGet<Dashboard>("/api/teacher/dashboard/");
+  const [data, session] = await Promise.all([
+    apiGet<Dashboard>("/api/teacher/dashboard/"),
+    getSession(),
+  ]);
   const { kpis, revenueByDay, recentSales, transactions } = data;
+  const verification = session?.user?.teacherProfile?.verificationStatus ?? "PENDING";
 
   return (
     <div className="space-y-8">
+      {verification !== "VERIFIED" && (
+        <div
+          className={`flex items-start gap-3 rounded-2xl border p-4 ${
+            verification === "REJECTED"
+              ? "border-error/40 bg-error/5"
+              : "border-amber-500/40 bg-amber-500/5"
+          }`}
+        >
+          <ShieldAlert
+            className={`mt-0.5 h-5 w-5 shrink-0 ${
+              verification === "REJECTED" ? "text-error" : "text-amber-600"
+            }`}
+          />
+          <div>
+            <p className="text-sm font-bold text-on-surface">
+              {verification === "REJECTED"
+                ? "Your instructor application was not approved"
+                : "Your instructor account is pending verification"}
+            </p>
+            <p className="mt-0.5 text-sm text-on-surface-variant">
+              {verification === "REJECTED"
+                ? "Please contact support for details. You can still edit drafts."
+                : "You can build and edit draft courses now. Publishing sends your course to an admin for review until your account is verified."}
+            </p>
+          </div>
+        </div>
+      )}
+
       <header className="flex items-end justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">Overview</p>

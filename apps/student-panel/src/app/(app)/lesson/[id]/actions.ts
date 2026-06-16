@@ -13,9 +13,50 @@ export async function updateProgressAction(
   return res;
 }
 
-export async function submitQuizAction(lessonId: string, answers: number[]) {
-  return apiPost<
-    | { passed: false; scorePct: number; requiredPct: number }
-    | { passed?: true; progressPercent: number; progress: unknown }
-  >(`/api/student/lessons/${lessonId}/quiz`, { answers });
+export type QuizQuestionResult = {
+  id: string;
+  correct: boolean;
+  explanation: string | null;
+  correctIndex: number | null;
+  correctText: string | null;
+};
+
+export type QuizSubmitResult =
+  | {
+      passed: false;
+      scorePct: number;
+      requiredPct: number;
+      timeExpired?: boolean;
+      attemptsUsed?: number;
+      attemptsLeft?: number | null;
+      results?: QuizQuestionResult[];
+    }
+  | {
+      passed: true;
+      scorePct: number;
+      requiredPct: number;
+      alreadyPassed?: boolean;
+      attemptsUsed?: number;
+      attemptsLeft?: number | null;
+      results?: QuizQuestionResult[];
+      progressPercent?: number;
+    };
+
+export async function submitQuizAction(lessonId: string, answers: Array<number | string>) {
+  return apiPost<QuizSubmitResult>(`/api/student/lessons/${lessonId}/quiz`, { answers });
+}
+
+export type QuizStartResult =
+  | { alreadyPassed: true; attemptsUsed: number; scorePct: number }
+  | {
+      alreadyPassed: false;
+      startedAt: string;
+      deadline: string | null;
+      timeLimitMins: number | null;
+      attemptsUsed: number;
+      attemptsLeft: number | null;
+    };
+
+export async function startQuizAction(lessonId: string) {
+  return apiPost<QuizStartResult>(`/api/student/lessons/${lessonId}/quiz/start`, {});
 }

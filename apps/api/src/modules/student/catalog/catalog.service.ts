@@ -3,7 +3,53 @@ import { prisma } from "../../../lib/prisma.js";
 import { notFound, badRequest } from "../../../lib/errors.js";
 import { env } from "../../../env.js";
 import { enrollFreeOrDevCourse } from "../../../lib/commerce.js";
-import { startEasebuzzCheckout } from "../payments/easebuzz.checkout.js";
+import { getActiveGateway } from "../../payments/gateway.registry.js";
+import { signMediaUrl, signPlaybackToken } from "../../../lib/signed-media.js";
+import { resolveStreamPlayback } from "../../../lib/media.js";
+
+/**
+ * Resolve playable video URLs for a FREE-PREVIEW lesson on the public course
+ * page. Mirrors the enrolled-lesson resolver: prefer Cloudflare Stream HLS,
+ * else a public CDN MP4 / signed R2 playback-proxy URL. Anyone may watch a
+ * preview, so the playback token is bound to a synthetic "preview" subject.
+ */
+async function resolvePreviewVideo(lesson: {
+  id: string;
+  videoStreamUid: string | null;
+  videoHlsUrl: string | null;
+  videoStatus: string | null;
+  videoKey: string | null;
+  videoUrl: string | null;
+}): Promise<{ hlsUrl: string | null; videoUrl: string | null }> {
+  let hlsUrl: string | null = null;
+  if (lesson.videoStreamUid) {
+    const playback = await resolveStreamPlayback({
+      streamUid: lesson.videoStreamUid,
+      playbackHlsUrl: lesson.videoHlsUrl,
+      requireSignedUrls: false,
+      status: (lesson.videoStatus as never) ?? "TRANSCODING",
+    });
+    hlsUrl = playback.hlsUrl;
+  }
+  if (hlsUrl) return { hlsUrl, videoUrl: null };
+
+  if (lesson.videoKey) {
+    const token = signPlaybackToken({
+      key: lesson.videoKey,
+      lessonId: lesson.id,
+      subjectId: "preview",
+    });
+    const base = env.API_PUBLIC_URL.replace(/\/$/, "");
+    return { hlsUrl: null, videoUrl: `${base}/api/media/playback/${token}` };
+  }
+  if (lesson.videoUrl) {
+    return {
+      hlsUrl: null,
+      videoUrl: signMediaUrl(lesson.videoUrl, lesson.id, "preview") ?? lesson.videoUrl,
+    };
+  }
+  return { hlsUrl: null, videoUrl: null };
+}
 
 export type EnrollResult =
   | { kind: "enrolled"; enrollment: Enrollment }
@@ -160,6 +206,46 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
     isEnrolled = !!e;
   }
 
+  // Resolve curriculum + playable URLs for free-preview lessons (so the public
+  // course page can actually play them). Non-preview lessons expose no URL.
+  const curriculum = (
+    await Promise.all(
+      course.modules.map(async (m) => ({
+        id: m.id,
+        title: m.title,
+        durationMins: m.durationMins,
+        lessons: await Promise.all(
+          m.lessons
+            .filter((l) => l.isPublished)
+            .map(async (l) => {
+              const preview = l.isPreview
+                ? await resolvePreviewVideo({
+                    id: l.id,
+                    videoStreamUid: l.videoStreamUid,
+                    videoHlsUrl: l.videoHlsUrl,
+                    videoStatus: l.videoStatus,
+                    videoKey: l.videoKey,
+                    videoUrl: l.videoUrl,
+                  })
+                : { hlsUrl: null, videoUrl: null };
+              return {
+                id: l.id,
+                title: l.title,
+                lessonType: l.lessonType,
+                durationMins: l.durationMins,
+                isPreview: l.isPreview,
+                previewHlsUrl: preview.hlsUrl,
+                previewVideoUrl: preview.videoUrl,
+                previewPosterUrl: l.isPreview ? l.videoPosterUrl ?? null : null,
+              };
+            }),
+        ),
+      })),
+    )
+  )
+    // Hide modules that have no published lessons from the public page.
+    .filter((m) => m.lessons.length > 0);
+
   return {
     id: course.id,
     slug: course.slug,
@@ -187,18 +273,7 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
       headline: course.instructor.headline,
       rating: course.instructor.rating,
     },
-    curriculum: course.modules.map((m) => ({
-      id: m.id,
-      title: m.title,
-      durationMins: m.durationMins,
-      lessons: m.lessons.map((l) => ({
-        id: l.id,
-        title: l.title,
-        lessonType: l.lessonType,
-        durationMins: l.durationMins,
-        isPreview: l.isPreview,
-      })),
-    })),
+    curriculum,
     reviews: course.reviews.map((r) => ({
       id: r.id,
       rating: r.rating,
@@ -226,8 +301,21 @@ export async function enroll(studentId: string, courseId: string): Promise<Enrol
     return { kind: "enrolled", enrollment };
   }
 
-  if (env.EASEBUZZ_MERCHANT_KEY && env.EASEBUZZ_SALT) {
-    const { paymentUrl } = await startEasebuzzCheckout(studentId, courseId);
+  // Sensitive action gate: require a verified email before paying for a course.
+  const profile = await prisma.studentProfile.findUnique({
+    where: { id: studentId },
+    select: { user: { select: { emailVerifiedAt: true } } },
+  });
+  if (profile && !profile.user.emailVerifiedAt) {
+    throw badRequest(
+      "Please verify your email address before purchasing a course.",
+      "EMAIL_NOT_VERIFIED",
+    );
+  }
+
+  const gateway = getActiveGateway();
+  if (gateway) {
+    const { paymentUrl } = await gateway.startCheckout({ studentId, courseId });
     return { kind: "checkout", paymentUrl };
   }
 
@@ -237,7 +325,7 @@ export async function enroll(studentId: string, courseId: string): Promise<Enrol
   }
 
   throw badRequest(
-    "Paid enrollment requires Easebuzz. Set EASEBUZZ_MERCHANT_KEY and EASEBUZZ_SALT (or ALLOW_INSECURE_CHECKOUT=true in development only).",
+    "Paid enrollment requires a configured payment gateway (e.g. Easebuzz). Set the gateway credentials (or ALLOW_INSECURE_CHECKOUT=true in development only).",
     "PAYMENT_NOT_CONFIGURED",
   );
 }

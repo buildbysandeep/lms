@@ -1,10 +1,62 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../../../lib/prisma.js";
-import { unauthorized } from "../../../lib/errors.js";
+import { badRequest, conflict, unauthorized } from "../../../lib/errors.js";
 
 export interface LoginInput {
   email: string;
   password: string;
+}
+
+export interface ApplyInput {
+  name: string;
+  email: string;
+  password: string;
+  headline?: string;
+  expertise?: string;
+  bio?: string;
+}
+
+/**
+ * Public instructor application/registration.
+ * Creates a TEACHER user with a PENDING TeacherProfile so admins can approve it
+ * from the approvals queue before the instructor can publish courses.
+ */
+export async function applyAsTeacher(input: ApplyInput) {
+  const email = input.email.toLowerCase().trim();
+  if (!email.includes("@")) throw badRequest("Invalid email");
+  if (input.password.length < 8) throw badRequest("Password must be at least 8 characters");
+  const name = input.name.trim();
+  if (name.length < 2) throw badRequest("Please provide your full name");
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) throw conflict("An account with this email already exists");
+
+  const passwordHash = await bcrypt.hash(input.password, 10);
+  const user = await prisma.user.create({
+    data: {
+      email,
+      name,
+      kind: "TEACHER",
+      // Account is active so they can sign in and build drafts, but the teacher
+      // profile is PENDING verification → cannot publish until approved.
+      status: "ACTIVE",
+      passwordHash,
+      bio: input.bio?.trim() || null,
+      avatarUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
+        name,
+      )}&backgroundColor=004ac6&textColor=ffffff`,
+      teacherProfile: {
+        create: {
+          headline: input.headline?.trim() || "Aspiring instructor",
+          expertise: input.expertise?.trim() || null,
+          verificationStatus: "PENDING",
+        },
+      },
+    },
+    include: { teacherProfile: true, role: true },
+  });
+
+  return user;
 }
 
 export async function validateTeacherCredentials(input: LoginInput) {

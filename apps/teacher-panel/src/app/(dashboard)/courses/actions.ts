@@ -6,8 +6,8 @@ import { apiDelete, apiFetch, apiPatch, apiPost } from "@/lib/api";
 
 type CreateCoursePayload = {
   title: string;
-  subtitle?: string;
-  description?: string;
+  subtitle?: string | null;
+  description?: string | null;
   categoryId?: string | null;
   thumbnailUrl?: string | null;
   priceCents?: number;
@@ -33,14 +33,26 @@ export async function deleteCourseAction(id: string) {
 }
 
 export async function publishCourseAction(id: string) {
-  await apiPost(`/api/teacher/courses/${id}/publish`);
+  const res = await apiPost<{ status: string; requiresReview: boolean }>(
+    `/api/teacher/courses/${id}/publish`,
+  );
   revalidatePath(`/courses/${id}`);
   revalidatePath("/courses");
+  return res;
 }
 
 export async function submitCourseForReviewAction(id: string) {
   await apiPost(`/api/teacher/courses/${id}/submit-for-review`);
   revalidatePath(`/courses/${id}`);
+}
+
+export type ReadinessItem = { key: string; label: string; passed: boolean };
+
+export async function fetchReadinessAction(id: string) {
+  return apiFetch<{ ready: boolean; items: ReadinessItem[]; publishedLessons: number }>(
+    `/api/teacher/courses/${id}/readiness`,
+    { method: "GET" },
+  );
 }
 
 export async function addModuleAction(courseId: string, title: string) {
@@ -58,24 +70,47 @@ export async function deleteModuleAction(moduleId: string, courseId: string) {
   revalidatePath(`/courses/${courseId}/curriculum`);
 }
 
+export async function reorderModulesAction(
+  courseId: string,
+  order: { id: string; order: number }[],
+) {
+  await apiPost(`/api/teacher/courses/${courseId}/modules/reorder`, { order });
+  revalidatePath(`/courses/${courseId}/curriculum`);
+}
+
+export type LessonPayload = {
+  title?: string;
+  description?: string | null;
+  lessonType?: "VIDEO" | "READING" | "QUIZ" | "ASSIGNMENT";
+  durationMins?: number;
+  videoUrl?: string | null;
+  videoKey?: string | null;
+  resourceUrl?: string | null;
+  resourceKey?: string | null;
+  captionsUrl?: string | null;
+  captionsKey?: string | null;
+  isPublished?: boolean;
+  isPreview?: boolean;
+  body?: unknown;
+};
+
 export async function addLessonAction(
   moduleId: string,
   courseId: string,
-  data: {
-    title: string;
-    description?: string;
-    lessonType?: "VIDEO" | "READING" | "QUIZ" | "ASSIGNMENT";
-    durationMins?: number;
-  },
+  data: LessonPayload & { title: string },
 ) {
-  await apiPost(`/api/teacher/modules/${moduleId}/lessons`, data);
+  const lesson = await apiPost<{ id: string }>(
+    `/api/teacher/modules/${moduleId}/lessons`,
+    data,
+  );
   revalidatePath(`/courses/${courseId}/curriculum`);
+  return lesson;
 }
 
 export async function updateLessonAction(
   lessonId: string,
   courseId: string,
-  data: Record<string, unknown>,
+  data: LessonPayload & { order?: number },
 ) {
   await apiPatch(`/api/teacher/lessons/${lessonId}`, data);
   revalidatePath(`/courses/${courseId}/curriculum`);
@@ -83,6 +118,15 @@ export async function updateLessonAction(
 
 export async function deleteLessonAction(lessonId: string, courseId: string) {
   await apiDelete(`/api/teacher/lessons/${lessonId}`);
+  revalidatePath(`/courses/${courseId}/curriculum`);
+}
+
+export async function reorderLessonsAction(
+  moduleId: string,
+  courseId: string,
+  order: { id: string; order: number }[],
+) {
+  await apiPost(`/api/teacher/modules/${moduleId}/lessons/reorder`, { order });
   revalidatePath(`/courses/${courseId}/curriculum`);
 }
 

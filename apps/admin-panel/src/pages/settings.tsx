@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Save, Settings as SettingsIcon, Search } from "lucide-react";
+import { Film, Save, Settings as SettingsIcon, Search, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import { brand } from "@lms/config";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/shell/page-header";
@@ -36,6 +37,11 @@ type SeoForm = {
   description: string;
 };
 
+type MediaForm = {
+  useStream: boolean;
+  useAvScan: boolean;
+};
+
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery<SettingsResponse>({
@@ -58,6 +64,10 @@ export function SettingsPage() {
     titleTemplate: brand.seo.courseTitleTemplate,
     description: brand.defaultDescription,
   });
+  const [media, setMedia] = useState<MediaForm>({
+    useStream: false,
+    useAvScan: false,
+  });
 
   useEffect(() => {
     if (!data) return;
@@ -71,6 +81,11 @@ export function SettingsPage() {
     setSeo({
       titleTemplate: String(s["seo.titleTemplate"] ?? seo.titleTemplate),
       description: String(s["seo.description"] ?? seo.description),
+    });
+    const md = data.settings.media ?? {};
+    setMedia({
+      useStream: Boolean(md["media.useStream"] ?? false),
+      useAvScan: Boolean(md["media.useAvScan"] ?? false),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
@@ -90,6 +105,7 @@ export function SettingsPage() {
       <Tabs defaultValue="general">
         <TabsList>
           <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="media">Media</TabsTrigger>
           <TabsTrigger value="seo">SEO</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
@@ -148,6 +164,77 @@ export function SettingsPage() {
                   }
                 >
                   <Save className="h-4 w-4" /> Save general
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="media">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Film className="h-4 w-4 text-primary" /> Media processing
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border border-outline-variant/40 p-4">
+                <div className="pr-4">
+                  <p className="flex items-center gap-2 font-semibold">
+                    <Film className="h-4 w-4 text-primary" /> Use Cloudflare Stream (video transcoding)
+                  </p>
+                  <p className="text-sm text-on-surface-variant">
+                    When ON, uploaded lesson videos are transcoded to adaptive HLS. When OFF
+                    (default), videos are stored in R2 and served directly as MP4 — instantly
+                    playable, no processing. Requires Stream API credentials to be configured.
+                  </p>
+                </div>
+                <Switch
+                  checked={media.useStream}
+                  onCheckedChange={(checked) => setMedia((m) => ({ ...m, useStream: Boolean(checked) }))}
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border border-outline-variant/40 p-4">
+                <div className="pr-4">
+                  <p className="flex items-center gap-2 font-semibold">
+                    <ShieldCheck className="h-4 w-4 text-primary" /> Use antivirus scanning
+                  </p>
+                  <p className="text-sm text-on-surface-variant">
+                    When ON, uploaded files are scanned for malware before being marked ready.
+                    When OFF (default), uploads are accepted without scanning. Requires a scanner
+                    endpoint to be configured.
+                  </p>
+                </div>
+                <Switch
+                  checked={media.useAvScan}
+                  onCheckedChange={(checked) => setMedia((m) => ({ ...m, useAvScan: Boolean(checked) }))}
+                />
+              </div>
+
+              <p className="rounded-lg bg-surface-container-low p-3 text-xs text-on-surface-variant">
+                Note: a feature only runs when its toggle is ON <strong>and</strong> the underlying
+                integration is configured on the server. Turning a toggle on without credentials is
+                a safe no-op.
+              </p>
+
+              <div className="flex justify-end">
+                <Button
+                  disabled={save.isPending}
+                  onClick={() =>
+                    save.mutate(
+                      {
+                        category: "media",
+                        values: {
+                          "media.useStream": media.useStream,
+                          "media.useAvScan": media.useAvScan,
+                        },
+                      },
+                      { onSuccess: () => toast.success("Media settings saved") },
+                    )
+                  }
+                >
+                  <Save className="h-4 w-4" /> Save media settings
                 </Button>
               </div>
             </CardContent>

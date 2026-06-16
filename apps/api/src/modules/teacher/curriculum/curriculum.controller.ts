@@ -3,23 +3,29 @@ import { z } from "zod";
 import * as service from "./curriculum.service.js";
 
 const moduleSchema = z.object({
-  title: z.string().min(2).max(200),
+  title: z.string().min(1).max(200),
 });
 
 const moduleUpdateSchema = z.object({
-  title: z.string().min(2).max(200).optional(),
+  title: z.string().min(1).max(200).optional(),
   order: z.number().int().min(0).optional(),
 });
 
 const lessonTypeEnum = z.enum(["VIDEO", "READING", "QUIZ", "ASSIGNMENT"]);
 
 const lessonCreateSchema = z.object({
-  title: z.string().min(2).max(200),
-  description: z.string().max(2000).optional(),
+  title: z.string().min(1).max(200),
+  description: z.string().max(2000).nullable().optional(),
   lessonType: lessonTypeEnum.optional(),
   durationMins: z.number().int().min(0).max(1440).optional(),
   videoUrl: z.string().url().nullable().optional(),
+  videoKey: z.string().max(512).nullable().optional(),
+  resourceUrl: z.string().url().nullable().optional(),
+  resourceKey: z.string().max(512).nullable().optional(),
+  captionsUrl: z.string().url().nullable().optional(),
+  captionsKey: z.string().max(512).nullable().optional(),
   isPublished: z.boolean().optional(),
+  isPreview: z.boolean().optional(),
   body: z.unknown().optional(),
 });
 
@@ -94,4 +100,19 @@ export async function reorderLessons(request: FastifyRequest) {
   const { moduleId } = request.params as { moduleId: string };
   const body = reorderSchema.parse(request.body);
   return service.reorderLessons(moduleId, teacherId, body.order);
+}
+
+const attachVideoSchema = z.object({ assetId: z.string().min(1).max(64) });
+
+export async function attachLessonVideo(request: FastifyRequest) {
+  const teacherId = request.currentUser!.teacherProfileId!;
+  const { lessonId } = request.params as { lessonId: string };
+  const body = attachVideoSchema.parse(request.body);
+  return service.attachLessonVideo(lessonId, teacherId, body.assetId);
+}
+
+export async function refreshLessonVideo(request: FastifyRequest) {
+  const teacherId = request.currentUser!.teacherProfileId!;
+  const { lessonId } = request.params as { lessonId: string };
+  return service.refreshLessonVideo(lessonId, teacherId);
 }

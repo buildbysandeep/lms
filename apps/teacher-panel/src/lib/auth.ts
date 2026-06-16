@@ -9,14 +9,15 @@ export type TeacherSession = {
     email: string;
     avatarUrl: string | null;
     kind: "TEACHER";
-  };
-  profile: {
-    id: string;
-    headline: string | null;
-    expertise: string | null;
-    rating: number;
-    verificationStatus: string;
-    profileCompleteness: number;
+    teacherProfile: {
+      id: string;
+      headline: string | null;
+      verificationStatus: string;
+      sharePercent: number;
+      rating: number;
+      contributorTier: string | null;
+      courseCount: number;
+    } | null;
   };
 };
 
@@ -44,6 +45,27 @@ export async function loginTeacher(email: string, password: string) {
   const { token } = await apiPost<{ token: string; user: unknown }>(
     "/api/teacher/auth/login",
     { email, password },
+  );
+  const store = await cookies();
+  store.set(AUTH_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+  return token;
+}
+
+export async function applyTeacher(input: {
+  name: string;
+  email: string;
+  password: string;
+  headline?: string;
+  expertise?: string;
+}) {
+  const { token } = await apiPost<{ token: string; user: unknown }>(
+    "/api/teacher/auth/apply",
+    input,
   );
   const store = await cookies();
   store.set(AUTH_COOKIE, token, {

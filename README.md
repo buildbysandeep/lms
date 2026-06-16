@@ -12,7 +12,7 @@ Monorepo scaffold for a modern learning management system with:
 
 - `pnpm` workspaces
 - `turbo` for task orchestration
-- `vite` + `react` + `typescript` for web panels
+- `next.js` + `react` + `typescript` for all web panels (admin uses the Pages Router; teacher & student use the App Router)
 - `fastify` + `typescript` for the API server
 
 ## Getting started

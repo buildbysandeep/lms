@@ -32,7 +32,7 @@ export function EarningsChart({
           <YAxis tick={{ fontSize: 11, fill: "#737686" }} tickLine={false} axisLine={false} width={40} />
           <Tooltip
             contentStyle={{ borderRadius: 12, border: "1px solid #c3c6d7", fontSize: 12 }}
-            formatter={(v) => `$${Number(v ?? 0).toFixed(2)}`}
+            formatter={(v) => `₹${Number(v ?? 0).toLocaleString("en-IN")}`}
           />
           <Area type="monotone" dataKey="gross" stroke="#2563eb" strokeWidth={2} fill="url(#gross)" />
           <Area type="monotone" dataKey="net" stroke="#006c49" strokeWidth={2} fill="url(#net)" />

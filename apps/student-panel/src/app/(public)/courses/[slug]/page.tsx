@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Award,
@@ -16,6 +17,7 @@ import { EnrollButton } from "./enroll-button";
 import { WishlistButton } from "./wishlist-button";
 import { formatCurrency, formatDate, formatMinutes } from "@/lib/format";
 import { notFound } from "next/navigation";
+import { PreviewButton } from "./preview-player";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +57,9 @@ type CourseDetail = {
       lessonType: string;
       durationMins: number;
       isPreview: boolean;
+      previewHlsUrl?: string | null;
+      previewVideoUrl?: string | null;
+      previewPosterUrl?: string | null;
     }>;
   }>;
   reviews: Array<{
@@ -68,6 +73,48 @@ type CourseDetail = {
   inWishlist: boolean;
   isEnrolled: boolean;
 };
+
+type CourseMeta = {
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  thumbnailUrl: string | null;
+  instructor: { name: string };
+};
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const c = await apiGet<CourseMeta>(`/api/student/catalog/courses/${slug}`);
+    const description =
+      c.subtitle ||
+      (c.description ? c.description.slice(0, 160) : `Learn ${c.title} with ${c.instructor.name}.`);
+    return {
+      title: c.title,
+      description,
+      alternates: { canonical: `/courses/${slug}` },
+      openGraph: {
+        title: c.title,
+        description,
+        type: "website",
+        url: `/courses/${slug}`,
+        images: c.thumbnailUrl ? [{ url: c.thumbnailUrl }] : undefined,
+      },
+      twitter: {
+        card: c.thumbnailUrl ? "summary_large_image" : "summary",
+        title: c.title,
+        description,
+        images: c.thumbnailUrl ? [c.thumbnailUrl] : undefined,
+      },
+    };
+  } catch {
+    return { title: "Course" };
+  }
+}
 
 export default async function CourseDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -179,7 +226,7 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
 
               <ul className="mt-6 space-y-3 text-sm text-on-surface-variant">
                 <li className="flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-primary" /> {c.totalModules} modules ·{" "}
+                  <BookOpen className="h-4 w-4 text-primary" /> {c.curriculum.length} modules ·{" "}
                   {totalLessons} lessons
                 </li>
                 <li className="flex items-center gap-2">
@@ -211,6 +258,15 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
 
           <section>
             <h2 className="mb-4 font-headline text-2xl font-extrabold">Curriculum</h2>
+            {c.curriculum.length === 0 ? (
+              <div className="surface-card flex flex-col items-center justify-center p-10 text-center">
+                <BookOpen className="h-8 w-8 text-on-surface-variant/50" />
+                <p className="mt-3 font-headline text-base font-bold">Curriculum coming soon</p>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  The instructor is still preparing lessons for this course.
+                </p>
+              </div>
+            ) : (
             <div className="surface-card divide-y divide-outline-variant/40">
               {c.curriculum.map((m, i) => (
                 <div key={m.id} className="p-5">
@@ -232,7 +288,12 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
                           <PlayCircle className="h-4 w-4 text-primary" />
                           {l.title}
                           {l.isPreview && (
-                            <span className="chip bg-emerald-100 text-emerald-800">Preview</span>
+                            <PreviewButton
+                              title={l.title}
+                              hlsUrl={l.previewHlsUrl ?? null}
+                              videoUrl={l.previewVideoUrl ?? null}
+                              posterUrl={l.previewPosterUrl ?? null}
+                            />
                           )}
                         </span>
                         <span className="text-xs">{formatMinutes(l.durationMins)}</span>
@@ -242,6 +303,7 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
                 </div>
               ))}
             </div>
+            )}
           </section>
 
           <section>

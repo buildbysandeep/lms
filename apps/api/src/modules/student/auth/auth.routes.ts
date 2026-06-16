@@ -9,4 +9,12 @@ export async function studentAuthRoutes(app: FastifyInstance) {
   app.post("/change-password", { onRequest: [app.requireStudent] }, (req) =>
     controller.changePassword(req),
   );
+
+  // Email verification (public verify, authed resend) + password reset (public).
+  app.post("/verify-email", (req) => controller.verifyEmailHandler(req));
+  app.post("/resend-verification", { onRequest: [app.requireStudent] }, (req) =>
+    controller.resendVerification(req),
+  );
+  app.post("/forgot-password", (req) => controller.forgotPassword(req));
+  app.post("/reset-password", (req) => controller.resetPasswordHandler(req));
 }

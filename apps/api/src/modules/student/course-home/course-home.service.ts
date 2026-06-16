@@ -79,23 +79,27 @@ export async function getCourseHome(studentId: string, courseId: string) {
       lastAccessedAt: enrollment.lastAccessedAt,
       status: enrollment.status,
     },
-    curriculum: course.modules.map((m) => ({
-      id: m.id,
-      title: m.title,
-      durationMins: m.durationMins,
-      lessons: m.lessons.map((l) => {
-        const prog = progressByLesson.get(l.id);
-        return {
-          id: l.id,
-          title: l.title,
-          lessonType: l.lessonType,
-          durationMins: l.durationMins,
-          isPublished: l.isPublished,
-          percentWatched: prog?.percentWatched ?? 0,
-          completedAt: prog?.completedAt ?? null,
-        };
-      }),
-    })),
+    curriculum: course.modules
+      .map((m) => ({
+        id: m.id,
+        title: m.title,
+        durationMins: m.durationMins,
+        lessons: m.lessons
+          .filter((l) => l.isPublished)
+          .map((l) => {
+            const prog = progressByLesson.get(l.id);
+            return {
+              id: l.id,
+              title: l.title,
+              lessonType: l.lessonType,
+              durationMins: l.durationMins,
+              isPublished: l.isPublished,
+              percentWatched: prog?.percentWatched ?? 0,
+              completedAt: prog?.completedAt ?? null,
+            };
+          }),
+      }))
+      .filter((m) => m.lessons.length > 0),
     announcements: course.announcements.map((a) => ({
       id: a.id,
       title: a.title,

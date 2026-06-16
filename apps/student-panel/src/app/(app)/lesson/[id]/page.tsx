@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { LessonPlayer } from "./lesson-player";
+import type { QuizState } from "@/components/lesson/quiz-runner";
 
 export const dynamic = "force-dynamic";
 
@@ -10,11 +11,15 @@ type LessonData = {
     title: string;
     description: string | null;
     videoUrl: string | null;
+    hlsUrl: string | null;
+    videoPosterUrl: string | null;
+    videoStatus: string | null;
     resourceUrl: string | null;
     captionsUrl: string | null;
     durationMins: number;
     lessonType: string;
     body: unknown;
+    quizState?: QuizState | null;
   };
   progress: { percentWatched: number; lastPositionSec: number; completedAt: string | null } | null;
   module: { id: string; title: string };

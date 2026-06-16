@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createCourseAction } from "../actions";
+import { ImagePicker } from "@/components/media/image-picker";
 
 type Category = { id: string; name: string };
 
@@ -15,7 +16,7 @@ export function CreateCourseForm({ categories }: { categories: Category[] }) {
     description: "",
     categoryId: "",
     thumbnailUrl: "",
-    priceUsd: "49",
+    priceInr: "499",
   });
 
   function handleSubmit(e: React.FormEvent) {
@@ -33,7 +34,7 @@ export function CreateCourseForm({ categories }: { categories: Category[] }) {
           description: form.description.trim() || undefined,
           categoryId: form.categoryId || null,
           thumbnailUrl: form.thumbnailUrl.trim() || null,
-          priceCents: Math.round(Number(form.priceUsd || 0) * 100),
+          priceCents: Math.round(Number(form.priceInr || 0) * 100),
         });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Failed to create course";
@@ -96,23 +97,22 @@ export function CreateCourseForm({ categories }: { categories: Category[] }) {
             ))}
           </select>
         </Field>
-        <Field label="Price (USD)">
+        <Field label="Price (₹ INR)">
           <input
             type="number"
             min={0}
             step={1}
             className="input"
-            value={form.priceUsd}
-            onChange={(e) => setForm({ ...form, priceUsd: e.target.value })}
+            value={form.priceInr}
+            onChange={(e) => setForm({ ...form, priceInr: e.target.value })}
           />
         </Field>
       </div>
-      <Field label="Thumbnail URL">
-        <input
-          className="input"
-          placeholder="https://…"
-          value={form.thumbnailUrl}
-          onChange={(e) => setForm({ ...form, thumbnailUrl: e.target.value })}
+      <Field label="Thumbnail" hint="Upload an image or paste a URL">
+        <ImagePicker
+          value={form.thumbnailUrl || null}
+          onChange={(url) => setForm({ ...form, thumbnailUrl: url ?? "" })}
+          label="Thumbnail"
         />
       </Field>
 

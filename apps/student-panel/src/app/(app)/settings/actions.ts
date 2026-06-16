@@ -18,6 +18,7 @@ export async function updateProfileAction(formData: FormData): Promise<ActionRes
       location: formData.get("location") ? String(formData.get("location")) : null,
       bio: formData.get("bio") ? String(formData.get("bio")) : null,
       headline: formData.get("headline") ? String(formData.get("headline")) : null,
+      avatarUrl: formData.get("avatarUrl") ? String(formData.get("avatarUrl")) : null,
       timezone: formData.get("timezone") ? String(formData.get("timezone")) : null,
       language: formData.get("language") ? String(formData.get("language")) : undefined,
       weeklyGoalXP: formData.get("weeklyGoalXP")

@@ -166,6 +166,7 @@ model User {
   kind         UserKind
   status       UserStatus @default(ACTIVE)
   avatarUrl    String?
+  avatarKey    String?
   phone        String?
   location     String?
   bio          String?
@@ -175,6 +176,8 @@ model User {
 
   twoFactorEnabled Boolean @default(false)
   twoFactorSecret  String?
+
+  emailVerifiedAt DateTime?
 
   roleId String?
   role   Role?   @relation(fields: [roleId], references: [id], onDelete: SetNull)
@@ -189,6 +192,26 @@ model User {
   @@index([kind])
   @@index([status])
   @@index([roleId])
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+/// Single-use, hashed, expiring tokens for email verification + password reset.
+/// We store only a SHA-256 hash of the token; the raw value is emailed once.
+model VerificationToken {
+  id        String       @id @default(cuid())
+  userId    String
+  tokenHash String       @unique
+  purpose   TokenPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
 }
 
 model StudentProfile {
@@ -256,6 +279,7 @@ model TeacherProfile {
   youtubeUrl    String?
   twitterHandle String?
   introVideoUrl String?
+  introVideoKey String?
   profileCompleteness Int @default(0)
 
   stripeConnectAccountId String?
@@ -334,6 +358,9 @@ model Course {
   slug          String           @unique
   description   String?
   thumbnailUrl  String?
+  thumbnailKey  String?
+  trailerUrl    String?
+  trailerKey    String?
   iconName      String?
   level         String           @default("FOUNDATION")
   language      String           @default("en")
@@ -406,6 +433,20 @@ model CourseLesson {
   videoUrl     String?
   resourceUrl  String?
   captionsUrl  String?
+  // R2 object keys (preferred over the raw *Url fields above; URLs are derived
+  // at read time so paid videos can be served via the signed playback proxy).
+  videoKey     String?
+  resourceKey  String?
+  captionsKey  String?
+  // Cloudflare Stream: when a lesson video is transcoded, we persist the
+  // Stream UID + derived playback/poster URLs and the transcode status so the
+  // builder can show a processing indicator and the player can stream HLS.
+  videoAssetId   String?
+  videoStreamUid String?
+  videoHlsUrl    String?
+  videoPosterUrl String?
+  videoStatus    MediaStatus?
+  videoDurationSec Int?
   isPreview    Boolean    @default(false)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
@@ -424,6 +465,10 @@ model QuizAttempt {
   scorePct   Int
   passed     Boolean
   answers    Json
+  // Server-enforced attempt limiting + timing.
+  attemptCount  Int       @default(0)
+  startedAt     DateTime?
+  lastAttemptAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -496,7 +541,7 @@ model Purchase {
   productName   String
   transactionId String          @unique
   amountCents   Int
-  currency      String          @default("USD")
+  currency      String          @default("INR")
   receiptUrl    String?
   invoiceNumber String?         @unique
   status        PurchaseStatus  @default(COMPLETED)
@@ -519,7 +564,7 @@ model Payout {
   id              String       @id @default(cuid())
   teacherId       String
   amountCents     Int
-  currency        String       @default("USD")
+  currency        String       @default("INR")
   method          PayoutMethod @default(STRIPE)
   status          PayoutStatus @default(PENDING)
   referenceId     String?
@@ -795,4 +840,84 @@ model SupportTicket {
 
   @@index([studentId])
   @@index([status])
+}
+
+// ---------------------------------------------------------------
+// Media assets (Cloudflare R2 object storage)
+// ---------------------------------------------------------------
+
+enum MediaKind {
+  VIDEO
+  IMAGE
+  CAPTION
+  RESOURCE
+  AUDIO
+}
+
+enum MediaStatus {
+  PENDING      // presigned URL issued, awaiting client upload
+  UPLOADED     // client confirmed upload; pending scan/processing
+  SCANNING     // submitted to AV scanning
+  TRANSCODING  // video handed to Cloudflare Stream; encoding HLS/DASH
+  READY        // safe + transcoded + ready to serve
+  INFECTED     // AV scan flagged the file
+  FAILED       // upload/processing/transcode failed
+}
+
+/// Where a piece of media physically lives.
+///   R2     — object storage (images, captions, resources, raw/private files)
+///   STREAM — Cloudflare Stream (transcoded adaptive-bitrate video)
+enum MediaProvider {
+  R2
+  STREAM
+}
+
+/// One row per uploaded object in R2. The application stores the asset `id`
+/// and/or the object `key`; public/playback URLs are derived at read time so
+/// the bucket can move behind a CDN or signing proxy without data migration.
+model MediaAsset {
+  id           String      @id @default(cuid())
+  key          String      @unique // object key within the bucket (R2) or stream:<uid>
+  bucket       String
+  provider     MediaProvider @default(R2)
+  kind         MediaKind
+  status       MediaStatus @default(PENDING)
+  contentType  String
+  sizeBytes    Int         @default(0)
+  originalName String?
+  checksum     String?
+  width        Int?
+  height       Int?
+  durationSec  Int?
+
+  // --- Cloudflare Stream (video transcoding) ---
+  // streamUid       : the Stream video UID (provider object id)
+  // playbackHlsUrl  : HLS (.m3u8) adaptive-bitrate manifest
+  // playbackDashUrl : DASH (.mpd) manifest
+  // thumbnailUrl    : auto-generated poster image
+  // encodeProgress  : 0–100 while TRANSCODING
+  streamUid       String?  @unique
+  playbackHlsUrl  String?
+  playbackDashUrl String?
+  thumbnailUrl    String?
+  encodeProgress  Int      @default(0)
+  requireSignedUrls Boolean @default(false)
+
+  // Ownership / provenance — who uploaded it (any user kind).
+  ownerUserId  String?
+  ownerKind    UserKind?
+
+  // Whether the object is world-readable via the public CDN base, or must be
+  // served through the signed playback proxy (e.g. paid lesson videos).
+  isPublic     Boolean     @default(false)
+
+  scanResult   String?
+  metadata     Json?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([ownerUserId])
+  @@index([kind])
+  @@index([status])
+  @@index([streamUid])
 }

@@ -1166,6 +1166,8 @@ async function upsertSettings() {
       value:
         "Empower your team with world-class online learning. Excilling LMS provides high-performance educational tools for modern enterprises.",
     },
+    { category: "media", key: "media.useStream", label: "Use Cloudflare Stream", value: false },
+    { category: "media", key: "media.useAvScan", label: "Use Antivirus Scanning", value: false },
   ];
   for (const setting of defaults) {
     await prisma.platformSetting.upsert({

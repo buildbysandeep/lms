@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { updateProfileAction } from "./actions";
+import { ImagePicker } from "@/components/media/image-picker";
 
 type Initial = {
   name: string;
@@ -96,8 +97,13 @@ export function ProfileForm({ initial }: { initial: Initial }) {
           onChange={(e) => setForm({ ...form, bio: e.target.value })}
         />
       </Field>
-      <Field label="Profile picture URL">
-        <input className="input" value={form.avatarUrl} onChange={(e) => setForm({ ...form, avatarUrl: e.target.value })} />
+      <Field label="Profile picture" hint="Upload an image or paste a URL">
+        <ImagePicker
+          value={form.avatarUrl || null}
+          onChange={(url) => setForm({ ...form, avatarUrl: url ?? "" })}
+          label="Profile picture"
+          aspect="aspect-square max-w-[160px]"
+        />
       </Field>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

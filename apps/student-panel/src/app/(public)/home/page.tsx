@@ -340,7 +340,7 @@ export default async function MarketingHome() {
                     </span>
                   </div>
                   <p className="font-headline text-lg font-extrabold text-on-surface">
-                    {c.priceCents === 0 ? "Free" : `$${(c.priceCents / 100).toFixed(0)}`}
+                    {c.priceCents === 0 ? "Free" : `₹${(c.priceCents / 100).toLocaleString("en-IN")}`}
                   </p>
                 </div>
               </div>

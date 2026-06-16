@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export type EasebuzzEnv = "test" | "prod" | "dev" | "local";
 
@@ -75,7 +75,17 @@ export function easebuzzVerifyResponseHash(response: Record<string, string>, sal
     rev += response[k] ?? "";
   }
   const calc = createHash("sha512").update(rev).digest("hex").toLowerCase();
-  return calc === expected;
+  return timingSafeEqualHex(calc, expected);
+}
+
+/** Constant-time comparison of two hex strings (avoids signature timing leaks). */
+function timingSafeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
 }
 
 export type InitiateLinkResult =
@@ -128,3 +138,66 @@ export function formatEasebuzzPhone(raw: string | null | undefined): string {
   if (digits.length === 10) return digits;
   return "9999999999";
 }
+
+/**
+ * Transaction (status) API — used for reconciliation: ask Easebuzz for the
+ * authoritative state of a transaction we initiated. Request hash sequence:
+ *   key|txnid|amount|email|phone|salt
+ * Endpoint: {base}transaction/v1/retrieve
+ */
+export type EasebuzzTxnStatus = {
+  ok: boolean;
+  /** Normalized lowercase status, e.g. "success" | "failure" | "pending" | "usercancelled" */
+  status?: string;
+  /** Amount in major units returned by the gateway (string), if present. */
+  amount?: string;
+  raw?: unknown;
+  message?: string;
+};
+
+export async function easebuzzTransactionStatus(
+  baseUrl: string,
+  params: { key: string; txnid: string; amount: string; email: string; phone: string },
+  salt: string,
+): Promise<EasebuzzTxnStatus> {
+  const { key, txnid, amount, email, phone } = params;
+  const hash = createHash("sha512")
+    .update(`${key}|${txnid}|${amount}|${email}|${phone}|${salt}`)
+    .digest("hex")
+    .toLowerCase();
+  const body = new URLSearchParams({ key, txnid, amount, email, phone, hash });
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}transaction/v1/retrieve`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body,
+    });
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Network error" };
+  }
+  const text = await res.text();
+  let json: { status?: unknown; msg?: unknown; data?: unknown };
+  try {
+    json = JSON.parse(text) as typeof json;
+  } catch {
+    return { ok: false, message: `Invalid JSON from Easebuzz: ${text.slice(0, 200)}` };
+  }
+  // Response shapes vary; `msg` may be an object (found) or string (error).
+  const msg = (json.msg ?? json.data) as Record<string, unknown> | string | undefined;
+  if (!msg || typeof msg === "string") {
+    return { ok: false, message: typeof msg === "string" ? msg : "Transaction not found", raw: json };
+  }
+  const statusRaw = (msg.status ?? msg.txn_status) as string | undefined;
+  const amt = (msg.amount ?? msg.net_amount_debit) as string | number | undefined;
+  return {
+    ok: true,
+    status: statusRaw ? String(statusRaw).toLowerCase() : undefined,
+    amount: amt != null ? String(amt) : undefined,
+    raw: json,
+  };
+}
+

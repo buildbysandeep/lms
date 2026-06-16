@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { useRouter } from "next/router"; import {   BookOpen, Flag, Search, Star, Sparkles, EyeOff, Eye, Trash2, Download, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Avatar, AvatarFallback, AvatarImage, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
+import { useState, useEffect } from "react"; import Link from "next/link"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { useRouter } from "next/router"; import {   BookOpen, Flag, Search, Star, Sparkles, EyeOff, Eye, Pencil, Trash2, Download, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Avatar, AvatarFallback, AvatarImage, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatCard, StatusBadge } from "./students";
 import { initials } from "@/lib/utils";
 
@@ -152,7 +152,12 @@ export function CoursesPage() {
                           <BookOpen className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="font-semibold text-on-surface">{course.title}</p>
+                          <Link
+                            href={`/courses/${course.id}`}
+                            className="font-semibold text-on-surface hover:text-primary hover:underline"
+                          >
+                            {course.title}
+                          </Link>
                           <p className="text-xs text-on-surface-variant">
                             {course.category?.name ?? "Uncategorized"} • {course.totalModules} modules
                           </p>
@@ -189,6 +194,11 @@ export function CoursesPage() {
                     </TD>
                     <TD className="text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <Button size="sm" variant="ghost" asChild>
+                          <Link href={`/courses/${course.id}`}>
+                            <Pencil className="h-4 w-4" />
+                          </Link>
+                        </Button>
                         {course.status === "HIDDEN" ? (
                           <Button
                             size="sm"

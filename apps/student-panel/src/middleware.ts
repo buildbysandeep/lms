@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = [
   "/login",
   "/signup",
+  "/verify-email",
+  "/forgot-password",
+  "/reset-password",
   "/api/auth",
   "/home",
   "/catalog",

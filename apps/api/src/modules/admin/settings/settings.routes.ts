@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../../../lib/prisma.js";
 import { logAudit } from "../../../lib/audit.js";
+import { invalidatePlatformSettingsCache } from "../../../lib/platform-settings.js";
 
 export async function settingsRoutes(app: FastifyInstance) {
   app.addHook("onRequest", app.requireAdmin);
@@ -38,6 +39,7 @@ export async function settingsRoutes(app: FastifyInstance) {
     );
 
     await prisma.$transaction(operations);
+    invalidatePlatformSettingsCache();
 
     await logAudit({
       request,

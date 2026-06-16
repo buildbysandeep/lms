@@ -9,6 +9,7 @@ export async function teacherCourseRoutes(app: FastifyInstance) {
   app.get("/:id", (req) => controller.get(req));
   app.patch("/:id", (req) => controller.update(req));
   app.delete("/:id", (req) => controller.remove(req));
+  app.get("/:id/readiness", (req) => controller.readiness(req));
   app.post("/:id/submit-for-review", (req) => controller.submit(req));
   app.post("/:id/publish", (req) => controller.publish(req));
 }

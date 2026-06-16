@@ -9,6 +9,7 @@ export type StudentSession = {
     email: string;
     avatarUrl: string | null;
     kind: "STUDENT";
+    emailVerified?: boolean;
     studentProfile: {
       id: string;
       headline: string | null;

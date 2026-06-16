@@ -5,9 +5,9 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(cents: number | null | undefined, currency = "USD"): string {
+export function formatCurrency(cents: number | null | undefined, currency = "INR"): string {
   const value = (cents ?? 0) / 100;
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency,
     minimumFractionDigits: 0,
@@ -16,11 +16,11 @@ export function formatCurrency(cents: number | null | undefined, currency = "USD
 }
 
 export function formatNumber(value: number | null | undefined): string {
-  return new Intl.NumberFormat("en-US").format(value ?? 0);
+  return new Intl.NumberFormat("en-IN").format(value ?? 0);
 }
 
 export function formatCompact(value: number | null | undefined): string {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(
+  return new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(
     value ?? 0,
   );
 }

@@ -36,7 +36,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
           <label className="text-sm font-semibold text-on-surface-variant" htmlFor="password">
             Password
           </label>
-          <a className="text-xs font-bold text-primary hover:text-primary-container" href="#">
+          <a className="text-xs font-bold text-primary hover:text-primary-container" href="/forgot-password">
             Forgot Password?
           </a>
         </div>

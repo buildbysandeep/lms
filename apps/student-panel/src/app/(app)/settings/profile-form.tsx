@@ -1,9 +1,10 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
 import { updateProfileAction } from "./actions";
+import { ImagePicker } from "@/components/media/image-picker";
 
 type User = {
   id: string;
@@ -24,11 +25,13 @@ type Profile = {
 
 export function ProfileForm({ user, profile }: { user: User; profile: Profile }) {
   const [pending, start] = useTransition();
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl ?? "");
 
   return (
     <form
       action={(fd) =>
         start(async () => {
+          fd.set("avatarUrl", avatarUrl);
           const res = await updateProfileAction(fd);
           if ("error" in res) toast.error(res.error);
           else toast.success("Profile updated");
@@ -36,6 +39,15 @@ export function ProfileForm({ user, profile }: { user: User; profile: Profile })
       }
       className="space-y-6"
     >
+      <div className="space-y-2">
+        <label className="ml-1 text-sm font-semibold text-on-surface-variant">Profile picture</label>
+        <ImagePicker
+          value={avatarUrl || null}
+          onChange={(url) => setAvatarUrl(url ?? "")}
+          label="Profile picture"
+          aspect="aspect-square max-w-[160px]"
+        />
+      </div>
       <div className="grid gap-5 md:grid-cols-2">
         <Field label="Full name" name="name" defaultValue={user.name} required />
         <Field label="Email" name="email" defaultValue={user.email} disabled />

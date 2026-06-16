@@ -1,7 +1,78 @@
 import dayjs from "dayjs";
 import { prisma } from "../../../lib/prisma.js";
 import { assertCourseOwnership } from "../shared/course-access.service.js";
-import { notFound } from "../../../lib/errors.js";
+import { badRequest, notFound } from "../../../lib/errors.js";
+
+/** Minimum description length required before a course can go live. */
+const MIN_DESCRIPTION_LENGTH = 120;
+
+export type ChecklistItem = { key: string; label: string; passed: boolean };
+
+/**
+ * Publish-readiness checklist. A course must satisfy every item before it can
+ * be submitted for review or published.
+ */
+export async function getPublishReadiness(courseId: string, teacherProfileId: string) {
+  await assertCourseOwnership(courseId, teacherProfileId);
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    include: {
+      modules: { include: { lessons: { select: { isPublished: true } } } },
+    },
+  });
+  if (!course) throw notFound("Course not found");
+
+  const publishedLessons = course.modules.reduce(
+    (acc, m) => acc + m.lessons.filter((l) => l.isPublished).length,
+    0,
+  );
+
+  const items: ChecklistItem[] = [
+    {
+      key: "thumbnail",
+      label: "Course thumbnail uploaded",
+      passed: Boolean(course.thumbnailUrl),
+    },
+    {
+      key: "description",
+      label: `Description is at least ${MIN_DESCRIPTION_LENGTH} characters`,
+      passed: (course.description?.trim().length ?? 0) >= MIN_DESCRIPTION_LENGTH,
+    },
+    {
+      key: "price",
+      label: "Price is set (free or paid)",
+      // priceCents defaults to a valid integer (0 = free); always considered set.
+      passed: Number.isInteger(course.priceCents) && course.priceCents >= 0,
+    },
+    {
+      key: "lessons",
+      label: "At least one published lesson",
+      passed: publishedLessons >= 1,
+    },
+    {
+      key: "category",
+      label: "Category selected",
+      passed: Boolean(course.categoryId),
+    },
+  ];
+
+  return {
+    ready: items.every((i) => i.passed),
+    items,
+    publishedLessons,
+  };
+}
+
+async function assertReadyToGoLive(courseId: string, teacherProfileId: string) {
+  const readiness = await getPublishReadiness(courseId, teacherProfileId);
+  if (!readiness.ready) {
+    const missing = readiness.items
+      .filter((i) => !i.passed)
+      .map((i) => i.label)
+      .join("; ");
+    throw badRequest(`Course is not ready to publish. Complete: ${missing}`, "NOT_READY");
+  }
+}
 
 function slugify(input: string) {
   return input
@@ -127,8 +198,8 @@ export async function coursesSummary(teacherProfileId: string) {
 
 export interface CreateBasicsInput {
   title: string;
-  subtitle?: string;
-  description?: string;
+  subtitle?: string | null;
+  description?: string | null;
   categoryId?: string | null;
   thumbnailUrl?: string | null;
   priceCents?: number;
@@ -202,6 +273,7 @@ export async function deleteCourse(courseId: string, teacherProfileId: string) {
 
 export async function submitForReview(courseId: string, teacherProfileId: string) {
   await assertCourseOwnership(courseId, teacherProfileId);
+  await assertReadyToGoLive(courseId, teacherProfileId);
   return prisma.course.update({
     where: { id: courseId },
     data: {
@@ -212,9 +284,39 @@ export async function submitForReview(courseId: string, teacherProfileId: string
   });
 }
 
+/**
+ * "Publish" from the teacher panel.
+ *
+ * Self-publish is removed for everyone except VERIFIED instructors. All others
+ * are routed into the admin review queue (PENDING_REVIEW). VERIFIED instructors
+ * may publish directly, but still must pass the readiness checklist.
+ *
+ * Returns the resulting course plus a `requiresReview` flag so the UI can show
+ * the right message.
+ */
 export async function publishCourse(courseId: string, teacherProfileId: string) {
   await assertCourseOwnership(courseId, teacherProfileId);
-  return prisma.course.update({
+  await assertReadyToGoLive(courseId, teacherProfileId);
+
+  const teacher = await prisma.teacherProfile.findUnique({
+    where: { id: teacherProfileId },
+    select: { verificationStatus: true },
+  });
+  const isVerified = teacher?.verificationStatus === "VERIFIED";
+
+  if (!isVerified) {
+    const course = await prisma.course.update({
+      where: { id: courseId },
+      data: {
+        status: "PENDING_REVIEW",
+        submittedAt: new Date(),
+        editorStep: "REVIEW",
+      },
+    });
+    return { course, requiresReview: true as const };
+  }
+
+  const course = await prisma.course.update({
     where: { id: courseId },
     data: {
       status: "PUBLISHED",
@@ -222,4 +324,5 @@ export async function publishCourse(courseId: string, teacherProfileId: string) 
       reviewedAt: new Date(),
     },
   });
+  return { course, requiresReview: false as const };
 }

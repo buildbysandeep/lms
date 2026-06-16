@@ -13,4 +13,7 @@ export async function teacherCurriculumRoutes(app: FastifyInstance) {
   app.post("/modules/:moduleId/lessons/reorder", (req) => controller.reorderLessons(req));
   app.patch("/lessons/:lessonId", (req) => controller.updateLesson(req));
   app.delete("/lessons/:lessonId", (req) => controller.deleteLesson(req));
+  // Cloudflare Stream video: attach a transcoded asset + poll its status.
+  app.post("/lessons/:lessonId/video", (req) => controller.attachLessonVideo(req));
+  app.get("/lessons/:lessonId/video/status", (req) => controller.refreshLessonVideo(req));
 }

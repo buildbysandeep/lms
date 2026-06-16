@@ -75,10 +75,12 @@ export async function apiGet<T>(path: string, opts: FetchOptions = {}): Promise<
 }
 
 export async function apiPost<T>(path: string, body?: unknown, opts: FetchOptions = {}): Promise<T> {
+  // Always send a JSON body ({} when none) so Fastify's JSON parser doesn't
+  // reject the request with FST_ERR_CTP_EMPTY_JSON_BODY for bodyless POSTs.
   return apiFetch<T>(path, {
     ...opts,
     method: "POST",
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: JSON.stringify(body ?? {}),
   });
 }
 

@@ -9,8 +9,8 @@ const filterSchema = z.object({
 
 const createSchema = z.object({
   title: z.string().min(3).max(140),
-  subtitle: z.string().max(200).optional(),
-  description: z.string().max(5000).optional(),
+  subtitle: z.string().max(200).nullable().optional(),
+  description: z.string().max(5000).nullable().optional(),
   categoryId: z.string().cuid().nullable().optional(),
   thumbnailUrl: z.string().url().nullable().optional(),
   priceCents: z.number().int().min(0).optional(),
@@ -100,14 +100,22 @@ export async function submit(request: FastifyRequest) {
 export async function publish(request: FastifyRequest) {
   const teacherId = request.currentUser!.teacherProfileId!;
   const { id } = request.params as { id: string };
-  const course = await service.publishCourse(id, teacherId);
+  const { course, requiresReview } = await service.publishCourse(id, teacherId);
   await logAudit({
     request,
-    action: "teacher.course.published",
+    action: requiresReview
+      ? "teacher.course.submitted_for_review"
+      : "teacher.course.published",
     actorId: request.currentUser!.id,
     targetType: "Course",
     targetId: id,
     targetName: course.title,
   });
-  return course;
+  return { ...course, requiresReview };
+}
+
+export async function readiness(request: FastifyRequest) {
+  const teacherId = request.currentUser!.teacherProfileId!;
+  const { id } = request.params as { id: string };
+  return service.getPublishReadiness(id, teacherId);
 }

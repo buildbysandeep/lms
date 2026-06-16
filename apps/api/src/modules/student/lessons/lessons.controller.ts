@@ -9,7 +9,8 @@ const progressSchema = z.object({
 });
 
 const quizSchema = z.object({
-  answers: z.array(z.number().int().min(0)),
+  // Answers are choice indices (MCQ/TF) or free text (short answer).
+  answers: z.array(z.union([z.number().int().min(0), z.string().max(2000)])),
 });
 
 export async function getLesson(request: FastifyRequest) {
@@ -36,4 +37,10 @@ export async function submitQuiz(request: FastifyRequest) {
   const studentId = request.currentUser!.studentProfileId!;
   const body = quizSchema.parse(request.body ?? {});
   return service.submitQuiz(studentId, id, body.answers);
+}
+
+export async function startQuiz(request: FastifyRequest) {
+  const { id } = request.params as { id: string };
+  const studentId = request.currentUser!.studentProfileId!;
+  return service.startQuiz(studentId, id);
 }

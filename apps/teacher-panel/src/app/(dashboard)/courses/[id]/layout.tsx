@@ -1,4 +1,5 @@
 import { apiGet } from "@/lib/api";
+import { getSession } from "@/lib/auth";
 import { formatCurrency, formatNumber } from "@lms/ui";
 import Link from "next/link";
 import { ArrowLeft, Star } from "lucide-react";
@@ -20,6 +21,11 @@ type CourseDetail = {
   _count: { enrollments: number; reviews: number };
 };
 
+type Readiness = {
+  ready: boolean;
+  items: Array<{ key: string; label: string; passed: boolean }>;
+};
+
 const STATUS_CHIPS: Record<string, string> = {
   PUBLISHED: "bg-secondary/10 text-secondary",
   DRAFT: "bg-surface-container-high text-on-surface-variant",
@@ -36,7 +42,12 @@ export default async function CourseLayout({
   children: React.ReactNode;
 }) {
   const { id } = await params;
-  const course = await apiGet<CourseDetail>(`/api/teacher/courses/${id}`);
+  const [course, session, readiness] = await Promise.all([
+    apiGet<CourseDetail>(`/api/teacher/courses/${id}`),
+    getSession(),
+    apiGet<Readiness>(`/api/teacher/courses/${id}/readiness`).catch(() => null),
+  ]);
+  const isVerified = session?.user?.teacherProfile?.verificationStatus === "VERIFIED";
 
   return (
     <div className="space-y-6">
@@ -79,7 +90,12 @@ export default async function CourseLayout({
             </div>
           </div>
         </div>
-        <CoursePublishActions courseId={course.id} status={course.status} />
+        <CoursePublishActions
+          courseId={course.id}
+          status={course.status}
+          isVerified={isVerified}
+          initialReadiness={readiness}
+        />
       </header>
 
       <CourseTabs courseId={course.id} />

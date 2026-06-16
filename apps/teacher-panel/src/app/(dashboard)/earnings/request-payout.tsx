@@ -39,7 +39,7 @@ export function RequestPayoutButton({ availableCents }: { availableCents: number
       {open ? (
         <div className="space-y-2 rounded-xl bg-surface-container-high p-3">
           <label className="block text-xs font-semibold text-on-surface-variant">
-            Amount (USD) · Available {formatCurrency(availableCents)}
+            Amount (₹) · Available {formatCurrency(availableCents)}
           </label>
           <input
             type="number"

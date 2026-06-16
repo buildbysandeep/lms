@@ -110,6 +110,49 @@ export async function courseRoutes(app: FastifyInstance) {
     return { course };
   });
 
+  // Admin can edit any course's details — including price (emergency override).
+  app.patch("/:id", async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const body = z
+      .object({
+        title: z.string().min(3).max(140).optional(),
+        subtitle: z.string().max(200).nullable().optional(),
+        description: z.string().max(5000).nullable().optional(),
+        tagLine: z.string().max(100).nullable().optional(),
+        categoryId: z.string().cuid().nullable().optional(),
+        thumbnailUrl: z.string().url().nullable().optional(),
+        priceCents: z.number().int().min(0).max(100_000_00).optional(),
+      })
+      .parse(request.body ?? {});
+
+    const existing = await prisma.course.findUnique({ where: { id } });
+    if (!existing) throw notFound("Course not found");
+
+    const course = await prisma.course.update({
+      where: { id },
+      data: {
+        ...(body.title !== undefined && { title: body.title }),
+        ...(body.subtitle !== undefined && { subtitle: body.subtitle }),
+        ...(body.description !== undefined && { description: body.description }),
+        ...(body.tagLine !== undefined && { tagLine: body.tagLine }),
+        ...(body.categoryId !== undefined && { categoryId: body.categoryId }),
+        ...(body.thumbnailUrl !== undefined && { thumbnailUrl: body.thumbnailUrl }),
+        ...(body.priceCents !== undefined && { priceCents: body.priceCents }),
+        lastContentEditAt: new Date(),
+      },
+    });
+    await logAudit({
+      request,
+      action: "course.edited",
+      actorId: request.currentUser!.id,
+      targetType: "Course",
+      targetId: course.id,
+      targetName: course.title,
+      metadata: body.priceCents !== undefined ? { priceCents: body.priceCents } : undefined,
+    });
+    return { course };
+  });
+
   app.patch("/:id/status", async (request) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const body = z

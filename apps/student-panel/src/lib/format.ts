@@ -1,6 +1,6 @@
-export function formatCurrency(cents: number | null | undefined, currency = "USD"): string {
+export function formatCurrency(cents: number | null | undefined, currency = "INR"): string {
   const amount = (cents ?? 0) / 100;
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency,
     maximumFractionDigits: amount % 1 === 0 ? 0 : 2,

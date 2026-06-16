@@ -1,8 +1,15 @@
 import type { AppProps } from "next/app";
 import { useEffect, useState } from "react"; import { useRouter } from "next/router"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { Toaster } from "sonner"; import { TooltipProvider } from "@lms/ui";
+import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { AdminLayout } from "@/components/shell/layout";
+import { ErrorBoundary } from "@/components/shell/error-boundary";
 import "@/styles/globals.css";
+
+// Same fonts as the teacher & student panels (kept in sync with packages/config/src/fonts.ts).
+const inter = Inter({ subsets: ["latin"], variable: "--font-body", display: "swap" });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-headline", display: "swap" });
+const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -59,15 +66,19 @@ function ClientToaster() {
 
 export default function AdminApp({ Component, pageProps }: AppProps) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TooltipProvider delayDuration={100}>
-          <AuthGate>
-            <Component {...pageProps} />
-          </AuthGate>
-          <ClientToaster />
-        </TooltipProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <div className={`${inter.variable} ${manrope.variable} ${jetbrainsMono.variable} font-body`}>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <TooltipProvider delayDuration={100}>
+            <ErrorBoundary>
+              <AuthGate>
+                <Component {...pageProps} />
+              </AuthGate>
+            </ErrorBoundary>
+            <ClientToaster />
+          </TooltipProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </div>
   );
 }

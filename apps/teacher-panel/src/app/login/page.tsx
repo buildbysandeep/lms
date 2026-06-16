@@ -91,7 +91,7 @@ export default async function TeacherLoginPage({
 
           <p className="mt-10 text-center text-sm text-on-surface-variant">
             Not a registered teacher yet?{" "}
-            <a className="font-bold text-primary hover:underline" href="#">
+            <a className="font-bold text-primary hover:underline" href="/apply">
               Apply to teach
             </a>
           </p>

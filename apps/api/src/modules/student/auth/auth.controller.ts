@@ -1,6 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { logAudit } from "../../../lib/audit.js";
+import {
+  onUserRegistered,
+  sendEmailVerification,
+  verifyEmail,
+  requestPasswordReset,
+  resetPassword,
+} from "../../../lib/auth-flows.js";
 import * as authService from "./auth.service.js";
 
 const loginSchema = z.object({
@@ -65,6 +72,8 @@ export async function signup(app: FastifyInstance, request: FastifyRequest, repl
     targetId: user.id,
     targetName: user.email,
   });
+  // Fire welcome + email-verification (best-effort; never blocks signup).
+  void onUserRegistered(user.id);
   reply.send({
     token,
     user: {
@@ -73,8 +82,43 @@ export async function signup(app: FastifyInstance, request: FastifyRequest, repl
       name: user.name,
       avatarUrl: user.avatarUrl,
       kind: user.kind,
+      emailVerified: false,
     },
   });
+}
+
+const verifyEmailSchema = z.object({ token: z.string().min(1) });
+const forgotSchema = z.object({ email: z.string().email() });
+const resetSchema = z.object({ token: z.string().min(1), password: z.string().min(8).max(200) });
+
+export async function verifyEmailHandler(request: FastifyRequest) {
+  const { token } = verifyEmailSchema.parse(request.body);
+  const res = await verifyEmail(token);
+  if (!res.ok) {
+    return { ok: false as const, reason: res.reason };
+  }
+  return { ok: true as const };
+}
+
+export async function resendVerification(request: FastifyRequest) {
+  const userId = request.currentUser!.id;
+  const res = await sendEmailVerification(userId);
+  return { ok: true as const, sent: res.sent };
+}
+
+export async function forgotPassword(request: FastifyRequest) {
+  const { email } = forgotSchema.parse(request.body);
+  await requestPasswordReset(email, "STUDENT");
+  // Always the same response (no account enumeration).
+  return { ok: true as const };
+}
+
+export async function resetPasswordHandler(request: FastifyRequest) {
+  const { token, password } = resetSchema.parse(request.body);
+  const res = await resetPassword(token, password);
+  if (!res.ok) return { ok: false as const, reason: res.reason };
+  await logAudit({ request, action: "student.auth.password_reset" });
+  return { ok: true as const };
 }
 
 export async function me(request: FastifyRequest) {

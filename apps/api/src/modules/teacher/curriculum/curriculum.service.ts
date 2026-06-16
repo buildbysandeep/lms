@@ -1,11 +1,13 @@
 import { prisma } from "../../../lib/prisma.js";
+import { badRequest } from "../../../lib/errors.js";
+import { syncVideoStatus, publicUrl } from "../../../lib/media.js";
 import {
   assertCourseOwnership,
   assertLessonOwnership,
   assertModuleOwnership,
 } from "../shared/course-access.service.js";
 
-export async function getCurriculum(courseId: string, teacherProfileId: string) {
+export async function getCurriculum(courseId: string, teacherProfileId: string | null) {
   await assertCourseOwnership(courseId, teacherProfileId);
 
   const course = await prisma.course.findUnique({
@@ -51,7 +53,18 @@ export async function getCurriculum(courseId: string, teacherProfileId: string) 
         durationMins: l.durationMins,
         lessonType: l.lessonType,
         isPublished: l.isPublished,
+        isPreview: l.isPreview,
         videoUrl: l.videoUrl,
+        resourceUrl: l.resourceUrl,
+        resourceKey: l.resourceKey,
+        captionsUrl: l.captionsUrl,
+        captionsKey: l.captionsKey,
+        // Cloudflare Stream video state (drives the processing indicator).
+        videoAssetId: l.videoAssetId,
+        videoStatus: l.videoStatus,
+        videoPosterUrl: l.videoPosterUrl,
+        videoDurationSec: l.videoDurationSec,
+        hasVideo: Boolean(l.videoAssetId || l.videoKey || l.videoUrl),
         body: l.body,
       })),
     })),
@@ -96,7 +109,7 @@ async function recountModule(moduleId: string) {
 
 export async function addModule(
   courseId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   data: { title: string },
 ) {
   await assertCourseOwnership(courseId, teacherProfileId);
@@ -110,7 +123,7 @@ export async function addModule(
 
 export async function updateModule(
   moduleId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   data: { title?: string; order?: number },
 ) {
   const mod = await assertModuleOwnership(moduleId, teacherProfileId);
@@ -125,7 +138,7 @@ export async function updateModule(
   return updated;
 }
 
-export async function deleteModule(moduleId: string, teacherProfileId: string) {
+export async function deleteModule(moduleId: string, teacherProfileId: string | null) {
   const mod = await assertModuleOwnership(moduleId, teacherProfileId);
   await prisma.courseModule.delete({ where: { id: moduleId } });
   await recountCourse(mod.course.id);
@@ -134,7 +147,7 @@ export async function deleteModule(moduleId: string, teacherProfileId: string) {
 
 export async function reorderModules(
   courseId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   order: { id: string; order: number }[],
 ) {
   await assertCourseOwnership(courseId, teacherProfileId);
@@ -148,17 +161,25 @@ export async function reorderModules(
 
 export interface LessonInput {
   title: string;
-  description?: string;
+  description?: string | null;
   lessonType?: "VIDEO" | "READING" | "QUIZ" | "ASSIGNMENT";
   durationMins?: number;
   videoUrl?: string | null;
+  videoKey?: string | null;
+  /** Cloudflare Stream media asset id — links a transcoded video to the lesson. */
+  videoAssetId?: string | null;
+  resourceUrl?: string | null;
+  resourceKey?: string | null;
+  captionsUrl?: string | null;
+  captionsKey?: string | null;
   isPublished?: boolean;
+  isPreview?: boolean;
   body?: unknown;
 }
 
 export async function addLesson(
   moduleId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   data: LessonInput,
 ) {
   const mod = await assertModuleOwnership(moduleId, teacherProfileId);
@@ -172,7 +193,13 @@ export async function addLesson(
       contentType: (data.lessonType ?? "VIDEO").toLowerCase(),
       durationMins: data.durationMins ?? 0,
       videoUrl: data.videoUrl ?? null,
+      videoKey: data.videoKey ?? null,
+      resourceUrl: data.resourceUrl ?? null,
+      resourceKey: data.resourceKey ?? null,
+      captionsUrl: data.captionsUrl ?? null,
+      captionsKey: data.captionsKey ?? null,
       isPublished: data.isPublished ?? false,
+      isPreview: data.isPreview ?? false,
       publishedAt: data.isPublished ? new Date() : null,
       body: (data.body ?? null) as never,
       order: count,
@@ -185,7 +212,7 @@ export async function addLesson(
 
 export async function updateLesson(
   lessonId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   data: Partial<LessonInput> & { order?: number },
 ) {
   const lesson = await assertLessonOwnership(lessonId, teacherProfileId);
@@ -200,6 +227,12 @@ export async function updateLesson(
       }),
       ...(data.durationMins !== undefined && { durationMins: data.durationMins }),
       ...(data.videoUrl !== undefined && { videoUrl: data.videoUrl }),
+      ...(data.videoKey !== undefined && { videoKey: data.videoKey }),
+      ...(data.resourceUrl !== undefined && { resourceUrl: data.resourceUrl }),
+      ...(data.resourceKey !== undefined && { resourceKey: data.resourceKey }),
+      ...(data.captionsUrl !== undefined && { captionsUrl: data.captionsUrl }),
+      ...(data.captionsKey !== undefined && { captionsKey: data.captionsKey }),
+      ...(data.isPreview !== undefined && { isPreview: data.isPreview }),
       ...(data.order !== undefined && { order: data.order }),
       ...(data.body !== undefined && { body: data.body as never }),
       ...(data.isPublished !== undefined && {
@@ -213,7 +246,7 @@ export async function updateLesson(
   return updated;
 }
 
-export async function deleteLesson(lessonId: string, teacherProfileId: string) {
+export async function deleteLesson(lessonId: string, teacherProfileId: string | null) {
   const lesson = await assertLessonOwnership(lessonId, teacherProfileId);
   await prisma.courseLesson.delete({ where: { id: lessonId } });
   await recountModule(lesson.module.id);
@@ -223,7 +256,7 @@ export async function deleteLesson(lessonId: string, teacherProfileId: string) {
 
 export async function reorderLessons(
   moduleId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   order: { id: string; order: number }[],
 ) {
   await assertModuleOwnership(moduleId, teacherProfileId);
@@ -233,4 +266,85 @@ export async function reorderLessons(
     ),
   );
   return { ok: true };
+}
+
+/**
+ * Attach a transcoded Cloudflare Stream video (MediaAsset) to a lesson. Pulls
+ * the latest transcode status/poster/duration onto the lesson so the player can
+ * render HLS and the builder can show a processing indicator. The previous
+ * video asset (if any) is detached + deleted to avoid orphaned Stream videos.
+ */
+export async function attachLessonVideo(
+  lessonId: string,
+  teacherProfileId: string | null,
+  assetId: string,
+) {
+  const lesson = await assertLessonOwnership(lessonId, teacherProfileId);
+
+  const asset = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
+  if (!asset || asset.kind !== "VIDEO") throw badRequest("Video asset not found");
+
+  // Refresh status from Cloudflare (no-op for R2-backed fallback videos).
+  if (asset.provider === "STREAM") {
+    await syncVideoStatus(assetId).catch(() => {});
+  }
+  const fresh = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
+  if (!fresh) throw badRequest("Video asset not found");
+
+  const durationMins = fresh.durationSec ? Math.max(1, Math.round(fresh.durationSec / 60)) : undefined;
+
+  // Public R2 videos are served directly from the CDN (no transcoding/proxy);
+  // store the resolvable URL in videoUrl. Private R2 videos keep the key so the
+  // signed playback proxy gates them. Stream videos use streamUid/HLS.
+  const isPublicR2 = fresh.provider === "R2" && fresh.isPublic;
+  const directUrl = isPublicR2 ? publicUrl(fresh.key) : null;
+
+  const updated = await prisma.courseLesson.update({
+    where: { id: lessonId },
+    data: {
+      videoAssetId: fresh.id,
+      videoStreamUid: fresh.streamUid,
+      videoHlsUrl: fresh.playbackHlsUrl,
+      videoPosterUrl: fresh.thumbnailUrl,
+      videoStatus: fresh.status,
+      videoDurationSec: fresh.durationSec,
+      // Public R2 → direct CDN URL; private R2 → key (proxy); else clear.
+      videoUrl: directUrl,
+      videoKey: fresh.provider === "R2" && !fresh.isPublic ? fresh.key : null,
+      ...(durationMins ? { durationMins } : {}),
+    },
+  });
+
+  await recountModule(lesson.module.id);
+  await recountCourse(lesson.module.course.id);
+  return updated;
+}
+
+/** Refresh a lesson's persisted video status from its linked asset (polling). */
+export async function refreshLessonVideo(lessonId: string, teacherProfileId: string | null) {
+  const lesson = await assertLessonOwnership(lessonId, teacherProfileId);
+  const full = await prisma.courseLesson.findUnique({ where: { id: lessonId } });
+  if (!full?.videoAssetId) return { status: full?.videoStatus ?? null, progress: 0 };
+
+  await syncVideoStatus(full.videoAssetId).catch(() => {});
+  const asset = await prisma.mediaAsset.findUnique({ where: { id: full.videoAssetId } });
+  if (!asset) return { status: full.videoStatus ?? null, progress: 0 };
+
+  await prisma.courseLesson.update({
+    where: { id: lessonId },
+    data: {
+      videoStatus: asset.status,
+      videoHlsUrl: asset.playbackHlsUrl,
+      videoPosterUrl: asset.thumbnailUrl,
+      videoDurationSec: asset.durationSec,
+    },
+  });
+  void lesson;
+  return {
+    status: asset.status,
+    progress: asset.encodeProgress,
+    posterUrl: asset.thumbnailUrl,
+    hlsUrl: asset.playbackHlsUrl,
+    durationSec: asset.durationSec,
+  };
 }

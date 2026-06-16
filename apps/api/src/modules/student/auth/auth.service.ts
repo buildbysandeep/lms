@@ -84,6 +84,7 @@ export async function getStudentSession(userId: string) {
     name: user.name,
     avatarUrl: user.avatarUrl,
     kind: user.kind,
+    emailVerified: Boolean(user.emailVerifiedAt),
     studentProfile: {
       id: user.studentProfile.id,
       headline: user.studentProfile.headline,

@@ -281,7 +281,7 @@ export default async function CatalogPage({
                         </span>
                       </div>
                       <p className="font-headline text-base font-extrabold">
-                        {c.priceCents === 0 ? "Free" : `$${(c.priceCents / 100).toFixed(0)}`}
+                        {c.priceCents === 0 ? "Free" : `₹${(c.priceCents / 100).toLocaleString("en-IN")}`}
                       </p>
                     </div>
                   </div>

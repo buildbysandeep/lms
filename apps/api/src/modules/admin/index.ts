@@ -13,6 +13,7 @@ import { auditRoutes } from "./audit/audit.routes.js";
 import { settingsRoutes } from "./settings/settings.routes.js";
 import { roleRoutes } from "./roles/roles.routes.js";
 import { adminSearchRoutes } from "./search/search.routes.js";
+import { adminCurriculumRoutes } from "./curriculum/curriculum.routes.js";
 
 export async function registerAdminModules(app: FastifyInstance) {
   await app.register(authRoutes, { prefix: "/api/auth" });
@@ -21,6 +22,8 @@ export async function registerAdminModules(app: FastifyInstance) {
   await app.register(studentRoutes, { prefix: "/api/admin/students" });
   await app.register(teacherRoutes, { prefix: "/api/admin/teachers" });
   await app.register(courseRoutes, { prefix: "/api/admin/courses" });
+  // Admin curriculum editing (reuses teacher service with admin override).
+  await app.register(adminCurriculumRoutes, { prefix: "/api/admin" });
   await app.register(approvalRoutes, { prefix: "/api/admin/approvals" });
   await app.register(categoryRoutes, { prefix: "/api/admin/categories" });
   await app.register(payoutRoutes, { prefix: "/api/admin/payouts" });

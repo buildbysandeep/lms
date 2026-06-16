@@ -79,7 +79,7 @@ export function ReportsPage() {
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle>Monthly revenue</CardTitle>
-            <p className="text-sm text-on-surface-variant">Trailing 12 months, USD</p>
+            <p className="text-sm text-on-surface-variant">Trailing 12 months, INR</p>
           </CardHeader>
           <CardContent className="h-80 p-0">
             {data ? (

@@ -56,7 +56,7 @@ export function WishlistCard({ course }: { course: Course }) {
             </span>
           </span>
           <p className="font-headline text-base font-extrabold">
-            {course.priceCents === 0 ? "Free" : `$${(course.priceCents / 100).toFixed(0)}`}
+            {course.priceCents === 0 ? "Free" : `₹${(course.priceCents / 100).toLocaleString("en-IN")}`}
           </p>
         </div>
         <div className="mt-4 flex items-center gap-2">

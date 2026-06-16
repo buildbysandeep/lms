@@ -7,11 +7,13 @@ import {
   Layers,
   Megaphone,
   MessageCircle,
+  Settings2,
   Star,
   Users,
 } from "lucide-react";
 
 const TABS = [
+  { slug: "details", label: "Details", Icon: Settings2 },
   { slug: "curriculum", label: "Curriculum", Icon: Layers },
   { slug: "students", label: "Students", Icon: Users },
   { slug: "analytics", label: "Analytics", Icon: BarChart3 },

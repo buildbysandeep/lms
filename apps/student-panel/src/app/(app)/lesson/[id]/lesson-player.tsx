@@ -2,28 +2,32 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { CheckCircle2, PlayCircle, FileText, Download, ArrowLeft, ArrowRight } from "lucide-react";
+import { CheckCircle2, PlayCircle, FileText, Download, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { submitQuizAction, updateProgressAction } from "./actions";
-
-type QuizQuestion = { id: string; prompt: string; choices: string[]; correctIndex: number };
-type QuizBody = { passThresholdPct?: number; questions: QuizQuestion[] };
+import { updateProgressAction } from "./actions";
+import { VideoPlayer } from "@/components/media/video-player";
+import { QuizRunner, type QuizState, type SanitizedQuiz } from "@/components/lesson/quiz-runner";
 
 type Lesson = {
   id: string;
   title: string;
   description: string | null;
   videoUrl: string | null;
+  hlsUrl?: string | null;
+  videoPosterUrl?: string | null;
+  videoStatus?: string | null;
   resourceUrl: string | null;
   captionsUrl: string | null;
   durationMins: number;
   lessonType: string;
   body: unknown;
+  quizState?: QuizState | null;
 };
 
-function parseQuizBody(body: unknown): QuizBody | null {
+/** The server sends a sanitized quiz body (no answer keys) for QUIZ lessons. */
+function parseQuizBody(body: unknown): SanitizedQuiz | null {
   if (!body || typeof body !== "object") return null;
-  const o = body as QuizBody;
+  const o = body as SanitizedQuiz;
   if (!Array.isArray(o.questions) || o.questions.length === 0) return null;
   return o;
 }
@@ -60,22 +64,11 @@ export function LessonPlayer({
   const [percent, setPercent] = useState(progress?.percentWatched ?? 0);
   const [pending, start] = useTransition();
   const quiz = lesson.lessonType === "QUIZ" ? parseQuizBody(lesson.body) : null;
-  const [quizAnswers, setQuizAnswers] = useState<number[]>(() =>
-    quiz ? quiz.questions.map(() => 0) : [],
-  );
-  const [quizResult, setQuizResult] = useState<{ scorePct: number; requiredPct: number } | null>(null);
 
   useEffect(() => {
     setCompleted(!!progress?.completedAt);
     setPercent(progress?.percentWatched ?? 0);
   }, [progress, lesson.id]);
-
-  useEffect(() => {
-    if (quiz) {
-      setQuizAnswers(quiz.questions.map(() => 0));
-      setQuizResult(null);
-    }
-  }, [lesson.id, quiz?.questions.length]);
 
   function markCompleted() {
     start(async () => {
@@ -100,94 +93,54 @@ export function LessonPlayer({
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <div className="space-y-6">
         <div className="relative overflow-hidden rounded-3xl bg-black">
-          {lesson.videoUrl ? (
-            <video
-              controls
-              className="aspect-video w-full"
+          {lesson.videoStatus && lesson.videoStatus !== "READY" && !lesson.hlsUrl && !lesson.videoUrl ? (
+            <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-primary to-primary-container text-white">
+              <div className="text-center">
+                <Loader2 className="mx-auto h-10 w-10 animate-spin" />
+                <p className="mt-3 font-headline text-lg font-bold">Video is processing</p>
+                <p className="text-sm text-white/80">
+                  This lesson&apos;s video is still transcoding. Check back shortly.
+                </p>
+              </div>
+            </div>
+          ) : lesson.hlsUrl || lesson.videoUrl ? (
+            <VideoPlayer
+              hlsUrl={lesson.hlsUrl}
               src={lesson.videoUrl}
-              poster={undefined}
-              onTimeUpdate={(e) => {
-                const el = e.currentTarget;
-                if (!el.duration) return;
-                const pct = Math.round((el.currentTime / el.duration) * 100);
-                if (pct - percent >= 10 || pct === 100) {
-                  setPercent(pct);
-                  // fire-and-forget
-                  updateProgressAction(lesson.id, {
-                    percentWatched: pct,
-                    lastPositionSec: Math.round(el.currentTime),
-                  }).catch(() => {});
-                }
+              poster={lesson.videoPosterUrl}
+              captionsUrl={lesson.captionsUrl}
+              startPositionSec={progress?.lastPositionSec ?? 0}
+              className="aspect-video w-full"
+              onSaveProgress={(currentTime, duration) => {
+                if (!duration) return;
+                const pct = Math.round((currentTime / duration) * 100);
+                setPercent(pct);
+                // fire-and-forget position save (interval / pause / tab-hide / unload)
+                updateProgressAction(lesson.id, {
+                  percentWatched: pct,
+                  lastPositionSec: Math.round(currentTime),
+                }).catch(() => {});
+              }}
+              onComplete={() => {
+                if (completed) return;
+                setCompleted(true);
+                setPercent(100);
+                updateProgressAction(lesson.id, { completed: true, percentWatched: 100 })
+                  .then(() => toast.success("Lesson complete · +50 XP"))
+                  .catch(() => {});
               }}
             />
           ) : quiz ? (
-            <div className="surface-card text-on-surface max-h-[520px] overflow-auto p-6">
-              <h3 className="font-headline text-lg font-extrabold">Quiz</h3>
-              <p className="mt-1 text-sm text-on-surface-variant">
-                Pass score: {quiz.passThresholdPct ?? 70}% · Select the best answer for each question.
-              </p>
-              <ul className="mt-4 space-y-6">
-                {quiz.questions.map((q, qi) => (
-                  <li key={q.id} className="rounded-2xl border border-outline-variant/40 p-4">
-                    <p className="font-semibold">
-                      {qi + 1}. {q.prompt}
-                    </p>
-                    <div className="mt-3 space-y-2">
-                      {q.choices.map((c, ci) => (
-                        <label
-                          key={ci}
-                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 hover:bg-surface-container-high"
-                        >
-                          <input
-                            type="radio"
-                            name={`q-${q.id}`}
-                            checked={quizAnswers[qi] === ci}
-                            onChange={() =>
-                              setQuizAnswers((prev) => {
-                                const next = [...prev];
-                                next[qi] = ci;
-                                return next;
-                              })
-                            }
-                          />
-                          <span className="text-sm">{c}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {quizResult ? (
-                <p className="mt-4 text-sm font-bold text-amber-700">
-                  Score {quizResult.scorePct}% — need {quizResult.requiredPct}% to pass. Try again.
-                </p>
-              ) : null}
-              <button
-                type="button"
-                disabled={pending || completed}
-                onClick={() =>
-                  start(async () => {
-                    try {
-                      const res = await submitQuizAction(lesson.id, quizAnswers);
-                      if ("passed" in res && res.passed === false) {
-                        setQuizResult({ scorePct: res.scorePct, requiredPct: res.requiredPct });
-                        toast.error(`Need ${res.requiredPct}% to pass`);
-                        return;
-                      }
-                      setCompleted(true);
-                      setPercent(100);
-                      setQuizResult(null);
-                      toast.success("Quiz passed · lesson complete");
-                    } catch (e) {
-                      toast.error(e instanceof Error ? e.message : "Quiz submit failed");
-                    }
-                  })
-                }
-                className="soul-gradient mt-4 w-full rounded-full py-3 text-sm font-bold text-white disabled:opacity-60"
-              >
-                {pending ? "Submitting…" : completed ? "Completed" : "Submit quiz"}
-              </button>
-            </div>
+            <QuizRunner
+              lessonId={lesson.id}
+              quiz={quiz}
+              state={lesson.quizState ?? null}
+              alreadyCompleted={completed}
+              onPassed={() => {
+                setCompleted(true);
+                setPercent(100);
+              }}
+            />
           ) : (
             <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-primary to-primary-container text-white">
               <div className="text-center">
@@ -215,13 +168,18 @@ export function LessonPlayer({
           )}
         </div>
 
-        {lesson.body != null && lesson.lessonType !== "QUIZ" && (
+        {lesson.lessonType === "READING" && typeof lesson.body === "string" && lesson.body && (
           <div className="surface-card p-6">
-            <h3 className="mb-3 font-headline text-base font-extrabold">Lesson notes</h3>
-            <div className="prose prose-sm max-w-none text-on-surface-variant whitespace-pre-line">
-              {typeof lesson.body === "string" ? lesson.body : JSON.stringify(lesson.body, null, 2)}
-            </div>
+            <h3 className="mb-3 font-headline text-base font-extrabold">Article</h3>
+            <div
+              className="prose prose-sm max-w-none text-on-surface"
+              dangerouslySetInnerHTML={{ __html: lesson.body }}
+            />
           </div>
+        )}
+
+        {lesson.lessonType === "ASSIGNMENT" && lesson.body != null && (
+          <AssignmentBlock body={lesson.body} />
         )}
 
         <div className="flex flex-wrap items-center gap-3">
@@ -338,6 +296,34 @@ export function LessonPlayer({
           </div>
         </div>
       </aside>
+    </div>
+  );
+}
+
+type AssignmentBodyShape = { instructions?: string; allowedTypes?: string; dueDate?: string };
+
+function AssignmentBlock({ body }: { body: unknown }) {
+  const a = (body && typeof body === "object" ? body : {}) as AssignmentBodyShape;
+  return (
+    <div className="surface-card p-6">
+      <h3 className="mb-3 font-headline text-base font-extrabold">Assignment</h3>
+      {a.instructions ? (
+        <p className="whitespace-pre-line text-sm text-on-surface">{a.instructions}</p>
+      ) : (
+        <p className="text-sm text-on-surface-variant">No instructions provided.</p>
+      )}
+      <div className="mt-4 flex flex-wrap gap-4 text-xs text-on-surface-variant">
+        {a.allowedTypes && (
+          <span>
+            <strong className="text-on-surface">Allowed:</strong> {a.allowedTypes}
+          </span>
+        )}
+        {a.dueDate && (
+          <span>
+            <strong className="text-on-surface">Due:</strong> {a.dueDate}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

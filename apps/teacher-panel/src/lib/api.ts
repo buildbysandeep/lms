@@ -41,11 +41,16 @@ export async function apiFetch<T = unknown>(path: string, opts: FetchOptions = {
   const data = text ? safeJson(text) : null;
 
   if (!res.ok) {
+    const msgField =
+      data && typeof data === "object" && "message" in data
+        ? (data as { message: unknown }).message
+        : undefined;
     const errField =
       data && typeof data === "object" && "error" in data
         ? (data as { error: unknown }).error
         : undefined;
     const msg =
+      (typeof msgField === "string" && msgField) ||
       (typeof errField === "string" && errField) ||
       res.statusText ||
       "Request failed";
@@ -72,16 +77,18 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+  // Always send a JSON body ({} when none) so bodyless POSTs don't trip
+  // Fastify's FST_ERR_CTP_EMPTY_JSON_BODY.
   return apiFetch<T>(path, {
     method: "POST",
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: JSON.stringify(body ?? {}),
   });
 }
 
 export async function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   return apiFetch<T>(path, {
     method: "PATCH",
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: JSON.stringify(body ?? {}),
   });
 }
 

@@ -17,7 +17,7 @@ export function RevenueChart({ data }: { data: { date: string; revenue: number }
           <YAxis tick={{ fontSize: 11, fill: "#737686" }} tickLine={false} axisLine={false} width={40} />
           <Tooltip
             contentStyle={{ borderRadius: 12, border: "1px solid #c3c6d7", fontSize: 12 }}
-            formatter={(v) => [`$${Number(v ?? 0).toFixed(2)}`, "Revenue"]}
+            formatter={(v) => [`₹${Number(v ?? 0).toLocaleString("en-IN")}`, "Revenue"]}
           />
           <Area type="monotone" dataKey="revenue" stroke="#004ac6" strokeWidth={2} fill="url(#rev)" />
         </AreaChart>

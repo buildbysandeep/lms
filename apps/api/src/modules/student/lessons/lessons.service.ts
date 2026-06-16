@@ -2,13 +2,82 @@ import { prisma } from "../../../lib/prisma.js";
 import { badRequest, forbidden, notFound } from "../../../lib/errors.js";
 import dayjs from "dayjs";
 import { env } from "../../../env.js";
-import { signMediaUrl } from "../../../lib/signed-media.js";
+import { signMediaUrl, signPlaybackToken } from "../../../lib/signed-media.js";
+import { publicUrl, resolveStreamPlayback } from "../../../lib/media.js";
 import type { Prisma } from "@prisma/client";
+
+type QuizQuestionType = "MCQ" | "TRUE_FALSE" | "SHORT_ANSWER";
+
+type QuizQuestion = {
+  id: string;
+  type?: QuizQuestionType;
+  prompt: string;
+  choices?: string[];
+  correctIndex?: number;
+  correctText?: string;
+  explanation?: string;
+};
 
 type QuizBody = {
   passThresholdPct?: number;
-  questions?: Array<{ id: string; prompt: string; choices: string[]; correctIndex: number }>;
+  maxAttempts?: number;
+  timeLimitMins?: number;
+  questions?: QuizQuestion[];
 };
+
+/**
+ * Strip all answer keys (correctIndex / correctText / explanation) from a quiz
+ * body before it is ever sent to the client. The student only receives the
+ * prompt + choices; grading happens server-side in `submitQuiz`.
+ */
+function sanitizeQuizBodyForClient(body: unknown): {
+  passThresholdPct: number;
+  maxAttempts: number | null;
+  timeLimitMins: number | null;
+  questions: Array<{ id: string; type: QuizQuestionType; prompt: string; choices: string[] }>;
+} | null {
+  if (!body || typeof body !== "object") return null;
+  const o = body as QuizBody;
+  if (!Array.isArray(o.questions) || o.questions.length === 0) return null;
+  return {
+    passThresholdPct: o.passThresholdPct ?? 70,
+    maxAttempts: o.maxAttempts ?? null,
+    timeLimitMins: o.timeLimitMins ?? null,
+    questions: o.questions.map((q) => ({
+      id: q.id,
+      type: q.type ?? "MCQ",
+      prompt: q.prompt,
+      choices: Array.isArray(q.choices) ? q.choices : [],
+    })),
+  };
+}
+
+/**
+ * Resolve a lesson media field to a servable URL.
+ *  - If an R2 object key exists, issue a short-lived playback-proxy URL
+ *    (`/api/media/playback/:token`) so private course media is access-gated.
+ *  - Otherwise fall back to the legacy absolute URL (optionally HMAC-signed
+ *    when it sits behind MEDIA_SIGNING_BASE_URL).
+ */
+function resolveLessonMediaUrl(
+  media: { key: string | null; url: string | null },
+  lessonId: string,
+  subjectId: string,
+): string | null {
+  if (media.key) {
+    const token = signPlaybackToken({ key: media.key, lessonId, subjectId });
+    const base = env.API_PUBLIC_URL.replace(/\/$/, "");
+    return `${base}/api/media/playback/${token}`;
+  }
+  if (media.url) {
+    // Public CDN passthrough or legacy signed URL.
+    return signMediaUrl(media.url, lessonId, subjectId) ?? media.url;
+  }
+  return null;
+}
+
+// Re-exported for potential reuse (e.g. teacher preview).
+export { publicUrl };
 
 async function awardCertificate(studentId: string, courseId: string) {
   const existing = await prisma.certificate.findUnique({
@@ -89,19 +158,88 @@ export async function getLesson(studentId: string, lessonId: string) {
   });
   const progressMap = new Map(allProgress.map((p) => [p.lessonId, p]));
 
+  // For QUIZ lessons: never ship answer keys. Send a sanitized body and the
+  // student's attempt state (so the UI can show attempts-left / disable submit).
+  let safeBody: unknown = lesson.body;
+  let quizState:
+    | {
+        passThresholdPct: number;
+        maxAttempts: number | null;
+        timeLimitMins: number | null;
+        attemptsUsed: number;
+        attemptsLeft: number | null;
+        locked: boolean;
+        lastScorePct: number | null;
+        passed: boolean;
+      }
+    | null = null;
+  if (lesson.lessonType === "QUIZ") {
+    const sanitized = sanitizeQuizBodyForClient(lesson.body);
+    safeBody = sanitized;
+    if (sanitized) {
+      const attempt = await prisma.quizAttempt.findUnique({
+        where: { studentId_lessonId: { studentId, lessonId } },
+      });
+      const used = attempt?.attemptCount ?? 0;
+      const max = sanitized.maxAttempts;
+      quizState = {
+        passThresholdPct: sanitized.passThresholdPct,
+        maxAttempts: max,
+        timeLimitMins: sanitized.timeLimitMins,
+        attemptsUsed: used,
+        attemptsLeft: max != null ? Math.max(0, max - used) : null,
+        locked: Boolean(max != null && used >= max && !attempt?.passed),
+        lastScorePct: attempt?.scorePct ?? null,
+        passed: attempt?.passed ?? false,
+      };
+    }
+  }
+
+  // Prefer a Cloudflare Stream HLS manifest when the lesson video has been
+  // transcoded; fall back to the R2 playback proxy / legacy URL otherwise.
+  let hlsUrl: string | null = null;
+  let videoUrl: string | null = null;
+  let videoStatus = lesson.videoStatus ?? null;
+  if (lesson.videoStreamUid) {
+    const playback = await resolveStreamPlayback({
+      streamUid: lesson.videoStreamUid,
+      playbackHlsUrl: lesson.videoHlsUrl,
+      requireSignedUrls: false,
+      status: lesson.videoStatus ?? "TRANSCODING",
+    });
+    hlsUrl = playback.hlsUrl;
+  }
+  if (!hlsUrl) {
+    videoUrl = resolveLessonMediaUrl(
+      { key: lesson.videoKey, url: lesson.videoUrl },
+      lesson.id,
+      studentId,
+    );
+  }
+
   return {
     lesson: {
       id: lesson.id,
       title: lesson.title,
       description: lesson.description,
-      videoUrl: lesson.videoUrl ? signMediaUrl(lesson.videoUrl, lesson.id, studentId) : null,
-      resourceUrl: lesson.resourceUrl,
-      captionsUrl: lesson.captionsUrl
-        ? signMediaUrl(lesson.captionsUrl, lesson.id, studentId)
-        : null,
+      videoUrl,
+      hlsUrl,
+      videoPosterUrl: lesson.videoPosterUrl ?? null,
+      videoStatus,
+      resourceUrl: resolveLessonMediaUrl(
+        { key: lesson.resourceKey, url: lesson.resourceUrl },
+        lesson.id,
+        studentId,
+      ),
+      captionsUrl: resolveLessonMediaUrl(
+        { key: lesson.captionsKey, url: lesson.captionsUrl },
+        lesson.id,
+        studentId,
+      ),
       durationMins: lesson.durationMins,
       lessonType: lesson.lessonType,
-      body: lesson.body,
+      body: safeBody,
+      quizState,
     },
     progress: progress
       ? {
@@ -271,7 +409,81 @@ async function bumpStreakAndXp(
   });
 }
 
-export async function submitQuiz(studentId: string, lessonId: string, answers: number[]) {
+/** Grade a single question server-side. Answers can be a choice index or text. */
+function gradeQuestion(q: QuizQuestion, answer: unknown): boolean {
+  const type = q.type ?? "MCQ";
+  if (type === "SHORT_ANSWER") {
+    const expected = (q.correctText ?? "").trim().toLowerCase();
+    const given = typeof answer === "string" ? answer.trim().toLowerCase() : "";
+    return expected.length > 0 && given === expected;
+  }
+  // MCQ / TRUE_FALSE — answer is the selected choice index.
+  const idx = typeof answer === "number" ? answer : Number(answer);
+  return Number.isInteger(idx) && idx === q.correctIndex;
+}
+
+/**
+ * Begin (or resume) a quiz attempt — records `startedAt` so the server can
+ * enforce the time limit independently of the client clock. Returns the
+ * deadline (if any) and remaining attempts.
+ */
+export async function startQuiz(studentId: string, lessonId: string) {
+  const lesson = await prisma.courseLesson.findUnique({
+    where: { id: lessonId },
+    include: { module: { select: { courseId: true } } },
+  });
+  if (!lesson) throw notFound("Lesson not found");
+  if (lesson.lessonType !== "QUIZ") throw badRequest("Not a quiz lesson");
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { studentId_courseId: { studentId, courseId: lesson.module.courseId } },
+  });
+  if (!enrollment) throw forbidden("You must be enrolled");
+
+  const raw = lesson.body as QuizBody | null;
+  const maxAttempts = raw?.maxAttempts ?? null;
+  const timeLimitMins = raw?.timeLimitMins ?? null;
+
+  const existing = await prisma.quizAttempt.findUnique({
+    where: { studentId_lessonId: { studentId, lessonId } },
+  });
+  const used = existing?.attemptCount ?? 0;
+  if (existing?.passed) {
+    return { alreadyPassed: true as const, attemptsUsed: used, scorePct: existing.scorePct };
+  }
+  if (maxAttempts != null && used >= maxAttempts) {
+    throw badRequest("No attempts remaining for this quiz");
+  }
+
+  const startedAt = new Date();
+  await prisma.quizAttempt.upsert({
+    where: { studentId_lessonId: { studentId, lessonId } },
+    create: {
+      studentId,
+      lessonId,
+      scorePct: 0,
+      passed: false,
+      answers: [] as unknown as Prisma.InputJsonValue,
+      attemptCount: 0,
+      startedAt,
+    },
+    update: { startedAt },
+  });
+
+  const deadline = timeLimitMins ? new Date(startedAt.getTime() + timeLimitMins * 60_000) : null;
+  return {
+    alreadyPassed: false as const,
+    startedAt,
+    deadline,
+    timeLimitMins,
+    attemptsUsed: used,
+    attemptsLeft: maxAttempts != null ? Math.max(0, maxAttempts - used) : null,
+  };
+}
+
+export type QuizAnswer = number | string;
+
+export async function submitQuiz(studentId: string, lessonId: string, answers: QuizAnswer[]) {
   const lesson = await prisma.courseLesson.findUnique({
     where: { id: lessonId },
     include: { module: { select: { courseId: true } } },
@@ -288,15 +500,55 @@ export async function submitQuiz(studentId: string, lessonId: string, answers: n
   const questions = raw?.questions ?? [];
   if (!questions.length) throw badRequest("Quiz is not configured for this lesson");
 
-  let correct = 0;
-  for (let i = 0; i < questions.length; i++) {
-    const q = questions[i]!;
-    if (answers[i] === q.correctIndex) correct++;
-  }
-  const scorePct = Math.round((correct / questions.length) * 100);
   const threshold = raw?.passThresholdPct ?? 70;
-  const passed = scorePct >= threshold;
+  const maxAttempts = raw?.maxAttempts ?? null;
+  const timeLimitMins = raw?.timeLimitMins ?? null;
 
+  const prior = await prisma.quizAttempt.findUnique({
+    where: { studentId_lessonId: { studentId, lessonId } },
+  });
+
+  // Already passed → idempotent, don't burn attempts.
+  if (prior?.passed) {
+    return {
+      passed: true as const,
+      scorePct: prior.scorePct,
+      requiredPct: threshold,
+      alreadyPassed: true as const,
+    };
+  }
+
+  // Enforce attempt limit server-side.
+  const used = prior?.attemptCount ?? 0;
+  if (maxAttempts != null && used >= maxAttempts) {
+    throw badRequest("No attempts remaining for this quiz");
+  }
+
+  // Enforce time limit server-side using the recorded startedAt.
+  let timeExpired = false;
+  if (timeLimitMins != null && prior?.startedAt) {
+    const elapsedMs = Date.now() - prior.startedAt.getTime();
+    // Allow a small grace for network latency.
+    if (elapsedMs > timeLimitMins * 60_000 + 5_000) timeExpired = true;
+  }
+
+  // Grade server-side (answer keys never left the server).
+  const results = questions.map((q, i) => {
+    const isCorrect = timeExpired ? false : gradeQuestion(q, answers[i]);
+    return {
+      id: q.id,
+      correct: isCorrect,
+      // Explanations + correct answer are revealed only AFTER submitting.
+      explanation: q.explanation ?? null,
+      correctIndex: q.correctIndex ?? null,
+      correctText: q.correctText ?? null,
+    };
+  });
+  const correctCount = results.filter((r) => r.correct).length;
+  const scorePct = timeExpired ? 0 : Math.round((correctCount / questions.length) * 100);
+  const passed = !timeExpired && scorePct >= threshold;
+
+  const attemptCount = used + 1;
   await prisma.quizAttempt.upsert({
     where: { studentId_lessonId: { studentId, lessonId } },
     create: {
@@ -305,19 +557,46 @@ export async function submitQuiz(studentId: string, lessonId: string, answers: n
       scorePct,
       passed,
       answers: answers as unknown as Prisma.InputJsonValue,
+      attemptCount,
+      lastAttemptAt: new Date(),
     },
     update: {
       scorePct,
       passed,
       answers: answers as unknown as Prisma.InputJsonValue,
+      attemptCount,
+      lastAttemptAt: new Date(),
+      startedAt: null, // reset the clock for any subsequent attempt
     },
   });
 
+  const attemptsLeft = maxAttempts != null ? Math.max(0, maxAttempts - attemptCount) : null;
+
   if (!passed) {
-    return { passed: false as const, scorePct, requiredPct: threshold };
+    return {
+      passed: false as const,
+      scorePct,
+      requiredPct: threshold,
+      timeExpired,
+      attemptsUsed: attemptCount,
+      attemptsLeft,
+      results, // per-question correctness + explanations, revealed post-submit
+    };
   }
 
-  return updateProgress(studentId, lessonId, { completed: true, percentWatched: 100 });
+  const progress = await updateProgress(studentId, lessonId, {
+    completed: true,
+    percentWatched: 100,
+  });
+  return {
+    passed: true as const,
+    scorePct,
+    requiredPct: threshold,
+    attemptsUsed: attemptCount,
+    attemptsLeft,
+    results,
+    progressPercent: progress.progressPercent,
+  };
 }
 
 export async function resume(studentId: string, courseId: string) {

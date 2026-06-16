@@ -19,7 +19,23 @@ type Curriculum = {
       durationMins: number;
       lessonType: "VIDEO" | "READING" | "QUIZ" | "ASSIGNMENT";
       isPublished: boolean;
+      isPreview?: boolean;
       videoUrl: string | null;
+      resourceUrl?: string | null;
+      captionsUrl?: string | null;
+      captionsKey?: string | null;
+      videoStatus?:
+        | "PENDING"
+        | "UPLOADED"
+        | "SCANNING"
+        | "TRANSCODING"
+        | "READY"
+        | "INFECTED"
+        | "FAILED"
+        | null;
+      videoPosterUrl?: string | null;
+      hasVideo?: boolean;
+      body?: unknown;
     }[];
   }[];
   stats: { totalModules: number; totalLessons: number; publishedLessons: number; readiness: number };
