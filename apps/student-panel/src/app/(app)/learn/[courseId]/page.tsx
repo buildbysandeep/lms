@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   BookOpen,
-  CheckCircle2,
   Clock,
   MessageCircleQuestion,
   PlayCircle,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatDate, formatMinutes, timeAgo } from "@/lib/format";
+import { EnrolledCurriculum } from "@/components/curriculum/enrolled-curriculum";
 
 export const dynamic = "force-dynamic";
 
@@ -172,50 +172,7 @@ export default async function CourseHomePage({
               {data.course.totalModules} modules · {data.course.totalHours}h
             </span>
           </div>
-          <div className="space-y-3">
-            {data.curriculum.map((m, i) => (
-              <div key={m.id} className="surface-card overflow-hidden">
-                <div className="flex items-center justify-between bg-surface-container-low px-5 py-3">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-                      Module {i + 1}
-                    </p>
-                    <p className="font-headline text-base font-extrabold">{m.title}</p>
-                  </div>
-                  <span className="text-xs text-on-surface-variant">
-                    {m.lessons.length} lessons · {formatMinutes(m.durationMins)}
-                  </span>
-                </div>
-                <ul className="divide-y divide-outline-variant/40">
-                  {m.lessons.map((l) => (
-                    <li key={l.id}>
-                      <Link
-                        href={`/lesson/${l.id}`}
-                        className={`flex items-center justify-between px-5 py-3 text-sm hover:bg-surface-container-low ${
-                          !l.isPublished ? "opacity-50" : ""
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          {l.completedAt ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                          ) : (
-                            <PlayCircle className="h-4 w-4 text-primary" />
-                          )}
-                          <span>{l.title}</span>
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
-                            {l.lessonType}
-                          </span>
-                        </div>
-                        <span className="text-xs text-on-surface-variant">
-                          {formatMinutes(l.durationMins)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <EnrolledCurriculum modules={data.curriculum} />
         </section>
 
         <aside className="space-y-5">

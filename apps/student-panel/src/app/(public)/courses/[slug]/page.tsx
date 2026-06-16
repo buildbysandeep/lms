@@ -15,9 +15,9 @@ import { apiGet } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import { EnrollButton } from "./enroll-button";
 import { WishlistButton } from "./wishlist-button";
-import { formatCurrency, formatDate, formatMinutes } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { notFound } from "next/navigation";
-import { PreviewButton } from "./preview-player";
+import { PublicCurriculum } from "./public-curriculum";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +60,9 @@ type CourseDetail = {
       previewHlsUrl?: string | null;
       previewVideoUrl?: string | null;
       previewPosterUrl?: string | null;
+      previewDescription?: string | null;
+      previewBody?: string | null;
+      previewInstructions?: string | null;
     }>;
   }>;
   reviews: Array<{
@@ -267,42 +270,7 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
                 </p>
               </div>
             ) : (
-            <div className="surface-card divide-y divide-outline-variant/40">
-              {c.curriculum.map((m, i) => (
-                <div key={m.id} className="p-5">
-                  <div className="flex items-center justify-between">
-                    <p className="font-headline text-base font-bold">
-                      Module {i + 1}: {m.title}
-                    </p>
-                    <span className="text-xs text-on-surface-variant">
-                      {m.lessons.length} lessons · {formatMinutes(m.durationMins)}
-                    </span>
-                  </div>
-                  <ul className="mt-3 space-y-1.5">
-                    {m.lessons.map((l) => (
-                      <li
-                        key={l.id}
-                        className="flex items-center justify-between text-sm text-on-surface-variant"
-                      >
-                        <span className="flex items-center gap-2">
-                          <PlayCircle className="h-4 w-4 text-primary" />
-                          {l.title}
-                          {l.isPreview && (
-                            <PreviewButton
-                              title={l.title}
-                              hlsUrl={l.previewHlsUrl ?? null}
-                              videoUrl={l.previewVideoUrl ?? null}
-                              posterUrl={l.previewPosterUrl ?? null}
-                            />
-                          )}
-                        </span>
-                        <span className="text-xs">{formatMinutes(l.durationMins)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            <PublicCurriculum modules={c.curriculum} />
             )}
           </section>
 

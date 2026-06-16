@@ -5,6 +5,7 @@ import { env } from "../../../env.js";
 import { enrollFreeOrDevCourse } from "../../../lib/commerce.js";
 import { getActiveGateway } from "../../payments/gateway.registry.js";
 import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
+import { parseAssignmentBody } from "../../../lib/lesson-resources.js";
 
 /**
  * Resolve playable video URLs for a FREE-PREVIEW lesson on the public course
@@ -217,6 +218,15 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
                 previewHlsUrl: preview.hlsUrl,
                 previewVideoUrl: preview.videoUrl,
                 previewPosterUrl: l.isPreview ? l.videoPosterUrl ?? null : null,
+                previewDescription: l.isPreview ? l.description : null,
+                previewBody:
+                  l.isPreview && l.lessonType === "READING" && typeof l.body === "string"
+                    ? l.body
+                    : null,
+                previewInstructions:
+                  l.isPreview && l.lessonType === "ASSIGNMENT"
+                    ? parseAssignmentBody(l.body)?.instructions ?? null
+                    : null,
               };
             }),
         ),

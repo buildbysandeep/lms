@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { CheckCircle2, FileText, ArrowLeft, ArrowRight, Loader2, HelpCircle, ClipboardList, Video, type LucideIcon } from "lucide-react";
+import { CheckCircle2, FileText, ArrowLeft, ArrowRight, Loader2, HelpCircle, ClipboardList, Video } from "lucide-react";
+import { CourseOutline } from "@/components/curriculum/course-outline";
 import { toast } from "sonner";
 import { updateProgressAction } from "./actions";
 import { VideoPlayer } from "@/components/media/video-player";
@@ -54,13 +55,6 @@ const LESSON_TYPE_LABEL: Record<LessonType, string> = {
   READING: "Reading",
   QUIZ: "Quiz",
   ASSIGNMENT: "Assignment",
-};
-
-const OUTLINE_ICONS: Record<LessonType, LucideIcon> = {
-  VIDEO: Video,
-  READING: FileText,
-  QUIZ: HelpCircle,
-  ASSIGNMENT: ClipboardList,
 };
 
 function normalizeLessonType(type: string): LessonType {
@@ -231,64 +225,13 @@ export function LessonPlayer({
         </div>
       </div>
 
-      <aside className="space-y-4">
-        <div className="surface-card p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-headline text-sm font-bold uppercase tracking-widest text-on-surface-variant">
-              Course outline
-            </h3>
-            <span className="text-xs font-bold text-primary">
-              {completedLessons}/{totalLessons}
-            </span>
-          </div>
-          <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-surface-container-high">
-            <div
-              className="soul-gradient h-full rounded-full"
-              style={{
-                width: `${totalLessons ? (completedLessons / totalLessons) * 100 : 0}%`,
-              }}
-            />
-          </div>
-
-          <div className="max-h-[560px] overflow-auto scrollbar-thin">
-            {outline.map((m) => (
-              <div key={m.id} className="mb-3">
-                <p className="px-2 py-1.5 text-xs font-bold uppercase tracking-widest text-on-surface-variant">
-                  {m.title}
-                </p>
-                <ul className="space-y-0.5">
-                  {m.lessons.map((l) => {
-                    const isCurrent = l.id === lesson.id;
-                    const type = normalizeLessonType(l.lessonType);
-                    const Icon = OUTLINE_ICONS[type];
-                    return (
-                      <li key={l.id}>
-                        <Link
-                          href={`/lesson/${l.id}`}
-                          className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${
-                            isCurrent
-                              ? "bg-primary/10 font-bold text-primary"
-                              : "hover:bg-surface-container-high"
-                          }`}
-                        >
-                          {l.completed ? (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
-                          ) : (
-                            <Icon className="h-4 w-4 shrink-0 text-on-surface-variant" />
-                          )}
-                          <span className="flex-1 truncate">{l.title}</span>
-                          <span className="text-[10px] text-on-surface-variant">
-                            {l.durationMins}m
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
+      <aside>
+        <CourseOutline
+          modules={outline}
+          currentLessonId={lesson.id}
+          completedLessons={completedLessons}
+          totalLessons={totalLessons}
+        />
       </aside>
     </div>
   );
