@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, FileUp, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { requestUpload, confirmUpload } from "@/lib/curriculum-api";
@@ -13,6 +13,7 @@ export function FileUploader({
   current,
   onUploaded,
   onClear,
+  onUploadingChange,
 }: {
   kind: "CAPTION" | "RESOURCE";
   accept: string;
@@ -20,6 +21,7 @@ export function FileUploader({
   current?: { name?: string | null; url?: string | null } | null;
   onUploaded: (file: UploadedFile) => void;
   onClear?: () => void;
+  onUploadingChange?: (busy: boolean) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,6 +29,10 @@ export function FileUploader({
   const [done, setDone] = useState<UploadedFile | null>(
     current?.name ? { key: "", url: current.url ?? null, name: current.name } : null,
   );
+
+  useEffect(() => {
+    onUploadingChange?.(busy);
+  }, [busy, onUploadingChange]);
 
   async function putWithProgress(url: string, file: File, headers: Record<string, string>) {
     await new Promise<void>((resolve, reject) => {

@@ -440,7 +440,7 @@ export function LessonEditor({
               onClick={async () => {
                 if (fileUploadBusy) return;
                 await save(true);
-                onClose();
+                tryClose();
               }}
               className="soul-gradient rounded-xl px-5 py-2.5 text-sm font-bold text-white"
             >

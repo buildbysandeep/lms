@@ -67,7 +67,16 @@ export function LessonEditor({
 
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [fileUploadBusy, setFileUploadBusy] = useState(false);
   const firstRender = useRef(true);
+
+  const tryClose = useCallback(() => {
+    if (fileUploadBusy) {
+      toast.error("Please wait for the upload to finish");
+      return;
+    }
+    onClose();
+  }, [fileUploadBusy, onClose]);
 
   const buildPayload = useCallback((): LessonPayload => {
     const payload: LessonPayload = {
@@ -151,8 +160,8 @@ export function LessonEditor({
   ]);
 
   return (
-    <div className="fixed inset-0 z-50 flex">
-      <button type="button" aria-label="Close editor" className="flex-1 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+    <div className="fixed inset-0 z-50 flex !mt-0">
+      <button type="button" aria-label="Close editor" className="flex-1 bg-black/40 backdrop-blur-sm" onClick={tryClose} />
       <div className="flex h-full w-full max-w-2xl flex-col bg-surface-container-lowest shadow-2xl">
         <header className="flex items-center gap-3 border-b border-outline-variant/40 px-6 py-4">
           <div className="flex-1">
@@ -162,7 +171,7 @@ export function LessonEditor({
           <SaveBadge state={saveState} />
           <button
             type="button"
-            onClick={onClose}
+            onClick={tryClose}
             className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container"
             aria-label="Close"
           >
@@ -286,6 +295,7 @@ export function LessonEditor({
               accept=".pdf,.zip,.doc,.docx,.ppt,.pptx,.txt,.md,.json,.png,.jpg"
               label="Upload resource"
               current={resource ? { name: resource.name, url: resource.url } : null}
+              onUploadingChange={setFileUploadBusy}
               onUploaded={(f) => setResource(f)}
               onClear={() => setResource(null)}
             />
@@ -317,17 +327,22 @@ export function LessonEditor({
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={tryClose}
               className="rounded-xl border border-outline-variant/50 px-4 py-2.5 text-sm font-bold text-on-surface-variant hover:bg-surface-container"
             >
               Close
             </button>
             <button
               type="button"
-              onClick={() => void save(true)}
-              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary"
+              disabled={fileUploadBusy}
+              onClick={async () => {
+                if (fileUploadBusy) return;
+                await save(true);
+                tryClose();
+              }}
+              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-60"
             >
-              Save now
+              {saveState === "saving" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save now"}
             </button>
           </div>
         </footer>
