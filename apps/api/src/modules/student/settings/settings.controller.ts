@@ -72,3 +72,9 @@ export async function setSubscription(request: FastifyRequest) {
   await service.setSubscription(request.currentUser!.studentProfileId!, tier);
   return { ok: true };
 }
+
+export async function updateSecurity(request: FastifyRequest) {
+  const body = z.object({ twoFactorEnabled: z.boolean() }).parse(request.body);
+  await service.updateSecurity(request.currentUser!.studentProfileId!, body.twoFactorEnabled);
+  return { ok: true };
+}

@@ -110,7 +110,7 @@ export function LoginPage() {
               >
                 Security Password
               </label>
-              <a className="text-xs font-semibold text-primary hover:text-primary-container" href="#">
+              <a className="text-xs font-semibold text-primary hover:text-primary-container" href="/forgot-password">
                 Forgot Password?
               </a>
             </div>
@@ -132,8 +132,11 @@ export function LoginPage() {
           {tempToken ? (
             <div className="space-y-2">
               <label className="block font-headline text-sm font-bold text-on-surface" htmlFor="totp">
-                Authenticator code
+                Email verification code
               </label>
+              <p className="text-xs text-on-surface-variant">
+                We sent a 6-digit code to {email}. Enter it below to finish signing in.
+              </p>
               <input
                 id="totp"
                 inputMode="numeric"
@@ -160,7 +163,7 @@ export function LoginPage() {
           <div className="mt-4 flex items-start gap-3 rounded-lg bg-surface-container-low p-4">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <p className="text-xs font-medium leading-relaxed text-on-surface-variant">
-              Two-factor authentication may be required for certain roles. Unauthorized access
+              Email two-factor authentication is required for all admin accounts. Unauthorized access
               attempts are logged and monitored.
             </p>
           </div>

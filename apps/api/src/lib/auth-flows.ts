@@ -13,6 +13,7 @@ import {
   sendVerificationEmail,
   sendPasswordResetEmail,
   sendWelcomeEmail,
+  sendTeacherWelcomeEmail,
   emailConfigured,
 } from "./email.js";
 import { badRequest } from "./errors.js";
@@ -42,7 +43,11 @@ export async function sendEmailVerification(userId: string): Promise<{ sent: boo
 export async function onUserRegistered(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return;
-  await sendWelcomeEmail({ to: user.email, name: user.name }).catch(() => {});
+  if (user.kind === "TEACHER") {
+    await sendTeacherWelcomeEmail({ to: user.email, name: user.name }).catch(() => {});
+  } else {
+    await sendWelcomeEmail({ to: user.email, name: user.name }).catch(() => {});
+  }
   await sendEmailVerification(userId).catch(() => {});
 }
 

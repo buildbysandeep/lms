@@ -207,6 +207,27 @@ enum TokenPurpose {
   PASSWORD_RESET
 }
 
+enum OtpPurpose {
+  LOGIN_2FA
+  TEACHER_APPLY
+}
+
+/// Six-digit email codes for login 2FA and teacher apply verification.
+model EmailOtp {
+  id        String     @id @default(cuid())
+  email     String
+  userId    String?
+  purpose   OtpPurpose
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime   @default(now())
+
+  @@index([email, purpose])
+  @@index([userId, purpose])
+  @@index([expiresAt])
+}
+
 /// Single-use, hashed, expiring tokens for email verification + password reset.
 /// We store only a SHA-256 hash of the token; the raw value is emailed once.
 model VerificationToken {

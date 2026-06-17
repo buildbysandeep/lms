@@ -43,3 +43,8 @@ export async function attachIntroVideo(request: FastifyRequest) {
   const body = z.object({ assetId: z.string() }).parse(request.body);
   return service.attachIntroVideo(request.currentUser!.id, body.assetId);
 }
+
+export async function updateSecurity(request: FastifyRequest) {
+  const body = z.object({ twoFactorEnabled: z.boolean() }).parse(request.body);
+  return service.updateSecurity(request.currentUser!.id, body.twoFactorEnabled);
+}

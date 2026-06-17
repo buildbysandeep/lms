@@ -1,14 +1,23 @@
 import type { FastifyInstance } from "fastify";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { verifySync } from "otplib";
 import { prisma } from "../../../lib/prisma.js";
 import { unauthorized } from "../../../lib/errors.js";
 import { logAudit } from "../../../lib/audit.js";
+import { requiresLoginOtp, sendLoginOtp, verifyLoginOtp } from "../../../lib/login-2fa.js";
+import {
+  requestPasswordReset,
+  resetPassword,
+} from "../../../lib/auth-flows.js";
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+});
+
+const twoFaSchema = z.object({
+  tempToken: z.string().min(1),
+  code: z.string().min(6).max(10),
 });
 
 export async function authRoutes(app: FastifyInstance) {
@@ -26,7 +35,8 @@ export async function authRoutes(app: FastifyInstance) {
     if (user.status === "SUSPENDED") throw unauthorized("Account suspended");
     if (user.kind !== "ADMIN") throw unauthorized("Not an admin account");
 
-    if (user.twoFactorEnabled && user.twoFactorSecret) {
+    if (requiresLoginOtp(user)) {
+      await sendLoginOtp(user);
       const tempToken = app.jwt.sign(
         {
           sub: user.id,
@@ -34,7 +44,7 @@ export async function authRoutes(app: FastifyInstance) {
           roleSlug: user.role?.slug ?? null,
           pending2fa: true,
         },
-        { expiresIn: "5m" },
+        { expiresIn: "10m" },
       );
       return reply.send({ twoFactorRequired: true, tempToken });
     }
@@ -68,16 +78,9 @@ export async function authRoutes(app: FastifyInstance) {
         name: user.name,
         avatarUrl: user.avatarUrl,
         kind: user.kind,
-        role: user.role
-          ? { slug: user.role.slug, name: user.role.name }
-          : null,
+        role: user.role ? { slug: user.role.slug, name: user.role.name } : null,
       },
     });
-  });
-
-  const twoFaSchema = z.object({
-    tempToken: z.string().min(1),
-    code: z.string().min(6).max(10),
   });
 
   app.post("/login/2fa", async (request, reply) => {
@@ -94,10 +97,10 @@ export async function authRoutes(app: FastifyInstance) {
       where: { id: decoded.sub },
       include: { role: true },
     });
-    if (!user || user.kind !== "ADMIN" || !user.twoFactorSecret) throw unauthorized();
+    if (!user || user.kind !== "ADMIN") throw unauthorized();
 
-    const totpResult = verifySync({ token: body.code, secret: user.twoFactorSecret });
-    if (!totpResult.valid) throw unauthorized("Invalid authentication code");
+    const ok = await verifyLoginOtp(user, body.code);
+    if (!ok) throw unauthorized("Invalid or expired code");
 
     const token = app.jwt.sign({
       sub: user.id,
@@ -131,6 +134,22 @@ export async function authRoutes(app: FastifyInstance) {
         role: user.role ? { slug: user.role.slug, name: user.role.name } : null,
       },
     });
+  });
+
+  app.post("/forgot-password", async (request) => {
+    const { email } = z.object({ email: z.string().email() }).parse(request.body);
+    await requestPasswordReset(email, "ADMIN");
+    return { ok: true };
+  });
+
+  app.post("/reset-password", async (request) => {
+    const body = z
+      .object({ token: z.string().min(1), password: z.string().min(8) })
+      .parse(request.body);
+    const res = await resetPassword(body.token, body.password);
+    if (!res.ok) return { ok: false, reason: res.reason };
+    await logAudit({ request, action: "auth.password_reset" });
+    return { ok: true };
   });
 
   app.get("/me", { onRequest: [app.authenticate] }, async (request) => {

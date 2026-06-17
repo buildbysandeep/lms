@@ -15,6 +15,7 @@ import {
   Settings,
   Key,
   LifeBuoy,
+  Mail,
   ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,7 @@ const NAV_SECTIONS: Array<{
     items: [
       { to: "/payouts", label: "Payouts", icon: Wallet },
       { to: "/announcements", label: "Announcements", icon: Megaphone },
+      { to: "/emails", label: "Email Broadcast", icon: Mail },
       { to: "/audit", label: "Audit Logs", icon: FileClock },
     ],
   },

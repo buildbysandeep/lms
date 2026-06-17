@@ -16,6 +16,7 @@ import { adminSearchRoutes } from "./search/search.routes.js";
 import { adminCurriculumRoutes } from "./curriculum/curriculum.routes.js";
 import { adminReviewsRoutes } from "./reviews/reviews.routes.js";
 import { adminCourseInsightsRoutes } from "./course-insights/course-insights.routes.js";
+import { adminEmailRoutes } from "./emails/emails.routes.js";
 
 export async function registerAdminModules(app: FastifyInstance) {
   await app.register(authRoutes, { prefix: "/api/auth" });
@@ -36,4 +37,5 @@ export async function registerAdminModules(app: FastifyInstance) {
   await app.register(settingsRoutes, { prefix: "/api/admin/settings" });
   await app.register(roleRoutes, { prefix: "/api/admin/roles" });
   await app.register(adminSearchRoutes, { prefix: "/api/admin/search" });
+  await app.register(adminEmailRoutes, { prefix: "/api/admin/emails" });
 }

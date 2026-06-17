@@ -26,11 +26,6 @@ export async function validateStudentCredentials(input: LoginInput) {
   if (user.kind !== "STUDENT") throw unauthorized("Not a student account");
   if (!user.studentProfile) throw unauthorized("Student profile missing");
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
-
   return user;
 }
 

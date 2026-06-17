@@ -24,16 +24,19 @@ const queryClient = new QueryClient({
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const isLoginRoute = router.pathname === "/login";
+  const isPublicRoute =
+    router.pathname === "/login" ||
+    router.pathname === "/forgot-password" ||
+    router.pathname === "/reset-password";
 
   useEffect(() => {
-    if (!loading && !user && !isLoginRoute) {
+    if (!loading && !user && !isPublicRoute) {
       const from = router.asPath && router.asPath !== "/" ? router.asPath : "/dashboard";
       void router.replace(`/login?from=${encodeURIComponent(from)}`);
     }
-  }, [isLoginRoute, loading, router, user]);
+  }, [isPublicRoute, loading, router, user]);
 
-  if (isLoginRoute) {
+  if (isPublicRoute) {
     return <>{children}</>;
   }
 

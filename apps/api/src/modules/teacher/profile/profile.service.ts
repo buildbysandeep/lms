@@ -100,6 +100,9 @@ export async function getProfile(userId: string) {
       totalStudents,
       publicRating,
     },
+    security: {
+      twoFactorEnabled: user.twoFactorEnabled,
+    },
   };
 }
 
@@ -150,6 +153,14 @@ export async function updateProfile(userId: string, data: ProfileUpdate) {
     prisma.teacherProfile.update({ where: { userId }, data: tpData }),
   ]);
 
+  return getProfile(userId);
+}
+
+export async function updateSecurity(userId: string, twoFactorEnabled: boolean) {
+  await prisma.user.update({
+    where: { id: userId },
+    data: { twoFactorEnabled },
+  });
   return getProfile(userId);
 }
 

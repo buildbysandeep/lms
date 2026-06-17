@@ -75,11 +75,6 @@ export async function validateTeacherCredentials(input: LoginInput) {
   if (user.kind !== "TEACHER") throw unauthorized("Not a teacher account");
   if (!user.teacherProfile) throw unauthorized("Teacher profile missing");
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
-
   return user;
 }
 

@@ -42,6 +42,9 @@ type Settings = {
     holderName: string | null;
     isDefault: boolean;
   }>;
+  security: {
+    twoFactorEnabled: boolean;
+  };
 };
 
 const TABS = [
@@ -99,7 +102,7 @@ export default async function SettingsPage({
             }}
           />
         )}
-        {tab === "security" && <SecuritySection />}
+        {tab === "security" && <SecuritySection twoFactorEnabled={data.security.twoFactorEnabled} />}
       </div>
     </div>
   );

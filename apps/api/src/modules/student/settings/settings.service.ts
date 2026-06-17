@@ -32,6 +32,9 @@ export async function get(studentId: string) {
       weeklyDigest: profile.weeklyDigest,
       pushAnnouncements: profile.pushAnnouncements,
     },
+    security: {
+      twoFactorEnabled: profile.user.twoFactorEnabled,
+    },
     paymentMethods: profile.paymentMethods.map((pm) => ({
       id: pm.id,
       brand: pm.brand,
@@ -151,5 +154,14 @@ export async function setSubscription(
   await prisma.studentProfile.update({
     where: { id: studentId },
     data: { subscriptionTier: tier, subscriptionRenewsAt: renews },
+  });
+}
+
+export async function updateSecurity(studentId: string, twoFactorEnabled: boolean) {
+  const profile = await prisma.studentProfile.findUnique({ where: { id: studentId } });
+  if (!profile) throw notFound("Profile not found");
+  await prisma.user.update({
+    where: { id: profile.userId },
+    data: { twoFactorEnabled },
   });
 }

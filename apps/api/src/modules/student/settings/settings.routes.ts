@@ -10,4 +10,5 @@ export async function studentSettingsRoutes(app: FastifyInstance) {
   app.delete("/payment-methods/:id", (req) => controller.removePaymentMethod(req));
   app.post("/payment-methods/:id/default", (req) => controller.setDefaultPaymentMethod(req));
   app.post("/subscription", (req) => controller.setSubscription(req));
+  app.patch("/security", (req) => controller.updateSecurity(req));
 }

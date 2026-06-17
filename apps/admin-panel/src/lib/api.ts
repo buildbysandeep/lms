@@ -1,6 +1,6 @@
 import axios, { type AxiosError } from "axios";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000" + "/api";
 const STORAGE_TOKEN = "lms_admin_token";
 
 export const api = axios.create({

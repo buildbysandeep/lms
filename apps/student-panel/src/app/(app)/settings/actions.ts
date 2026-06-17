@@ -79,6 +79,16 @@ export async function setSubscriptionAction(
   }
 }
 
+export async function updateTwoFactorAction(enabled: boolean): Promise<ActionResult> {
+  try {
+    await apiPatch("/api/student/settings/security", { twoFactorEnabled: enabled });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
 export async function changePasswordAction(formData: FormData): Promise<ActionResult> {
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const newPassword = String(formData.get("newPassword") ?? "");
