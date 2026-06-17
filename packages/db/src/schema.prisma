@@ -300,8 +300,45 @@ model TeacherProfile {
 
   courses Course[]
   payouts Payout[]
+  notifications TeacherNotification[]
 
   @@index([verificationStatus])
+}
+
+enum TeacherNotificationKind {
+  QNA_NEW_QUESTION
+  QNA_NEW_REPLY
+  NEW_REVIEW
+  REVIEW_APPROVED
+  REVIEW_REJECTED
+  NEW_ENROLLMENT
+  PAYOUT_PROCESSING
+  PAYOUT_PAID
+  PAYOUT_REJECTED
+  VERIFICATION_VERIFIED
+  VERIFICATION_REVOKED
+  COURSE_PUBLISHED
+  COURSE_REJECTED
+  PROFILE_HIDDEN
+  PROFILE_SHOWN
+  PUBLIC_DISABLED
+  PUBLIC_ENABLED
+}
+
+model TeacherNotification {
+  id               String                   @id @default(cuid())
+  teacherProfileId String
+  teacher          TeacherProfile           @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
+  kind             TeacherNotificationKind
+  title            String
+  body             String?
+  href             String?
+  metadata         Json?
+  readAt           DateTime?
+  createdAt        DateTime                 @default(now())
+
+  @@index([teacherProfileId, readAt])
+  @@index([teacherProfileId, createdAt])
 }
 
 // ---------------------------------------------------------------

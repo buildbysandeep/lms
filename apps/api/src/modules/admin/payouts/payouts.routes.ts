@@ -6,6 +6,7 @@ import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
 import { buildListResponse, paginate, paginationSchema } from "../../../lib/pagination.js";
 import { logAudit } from "../../../lib/audit.js";
+import { safeNotifyTeacher } from "../../../lib/teacher-notifications.js";
 
 export async function payoutRoutes(app: FastifyInstance) {
   app.addHook("onRequest", app.requireAdmin);
@@ -112,11 +113,21 @@ export async function payoutRoutes(app: FastifyInstance) {
       targetId: id,
       metadata: { amountCents: payout.amountCents },
     });
+    safeNotifyTeacher({
+      teacherProfileId: payout.teacherId,
+      kind: "PAYOUT_PROCESSING",
+      title: "Payout approved",
+      body: `Your payout of ₹${(payout.amountCents / 100).toFixed(0)} is being processed`,
+      href: "/earnings",
+      metadata: { payoutId: id },
+    });
     return { payout: updated };
   });
 
   app.post("/:id/mark-paid", async (request) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
+    const payout = await prisma.payout.findUnique({ where: { id } });
+    if (!payout) throw notFound("Payout not found");
     const updated = await prisma.payout.update({
       where: { id },
       data: { status: "PAID", processedAt: new Date() },
@@ -128,12 +139,22 @@ export async function payoutRoutes(app: FastifyInstance) {
       targetType: "Payout",
       targetId: id,
     });
+    safeNotifyTeacher({
+      teacherProfileId: payout.teacherId,
+      kind: "PAYOUT_PAID",
+      title: "Payout completed",
+      body: `₹${(payout.amountCents / 100).toFixed(0)} has been sent to your account`,
+      href: "/earnings",
+      metadata: { payoutId: id },
+    });
     return { payout: updated };
   });
 
   app.post("/:id/reject", async (request) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const body = z.object({ reason: z.string().optional() }).parse(request.body ?? {});
+    const payout = await prisma.payout.findUnique({ where: { id } });
+    if (!payout) throw notFound("Payout not found");
     const updated = await prisma.payout.update({
       where: { id },
       data: { status: "REJECTED", notes: body.reason ?? null },
@@ -144,6 +165,16 @@ export async function payoutRoutes(app: FastifyInstance) {
       actorId: request.currentUser!.id,
       targetType: "Payout",
       targetId: id,
+    });
+    safeNotifyTeacher({
+      teacherProfileId: payout.teacherId,
+      kind: "PAYOUT_REJECTED",
+      title: "Payout rejected",
+      body: body.reason
+        ? `Your payout request was rejected: ${body.reason}`
+        : "Your payout request was rejected",
+      href: "/earnings",
+      metadata: { payoutId: id, reason: body.reason ?? null },
     });
     return { payout: updated };
   });

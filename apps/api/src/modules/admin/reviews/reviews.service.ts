@@ -2,6 +2,7 @@ import type { ReviewStatus } from "@prisma/client";
 import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
 import { syncCourseReviewStats } from "../../../lib/review-stats.js";
+import { safeNotifyTeacher } from "../../../lib/teacher-notifications.js";
 
 export async function listCourseReviews(
   courseId: string,
@@ -87,5 +88,24 @@ export async function moderateReview(
     },
   });
   await syncCourseReviewStats(review.courseId);
+
+  const course = await prisma.course.findUnique({
+    where: { id: review.courseId },
+    select: { title: true, instructorId: true },
+  });
+  if (course) {
+    safeNotifyTeacher({
+      teacherProfileId: course.instructorId,
+      kind: status === "APPROVED" ? "REVIEW_APPROVED" : "REVIEW_REJECTED",
+      title: status === "APPROVED" ? "Review approved" : "Review rejected",
+      body:
+        status === "APPROVED"
+          ? `A student review on ${course.title} is now public`
+          : `A student review on ${course.title} was not approved`,
+      href: `/courses/${review.courseId}/reviews`,
+      metadata: { courseId: review.courseId, reviewId },
+    });
+  }
+
   return updated;
 }

@@ -5,6 +5,7 @@ import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
 import { buildListResponse, paginate, paginationSchema } from "../../../lib/pagination.js";
 import { logAudit } from "../../../lib/audit.js";
+import { safeNotifyTeacher } from "../../../lib/teacher-notifications.js";
 
 export async function approvalRoutes(app: FastifyInstance) {
   app.addHook("onRequest", app.requireAdmin);
@@ -94,6 +95,14 @@ export async function approvalRoutes(app: FastifyInstance) {
       targetId: updated.id,
       targetName: updated.title,
     });
+    safeNotifyTeacher({
+      teacherProfileId: course.instructorId,
+      kind: "COURSE_PUBLISHED",
+      title: "Course published",
+      body: `“${updated.title}” was approved and is now live.`,
+      href: `/courses/${updated.id}`,
+      metadata: { courseId: updated.id },
+    });
     return { course: updated };
   });
 
@@ -114,6 +123,16 @@ export async function approvalRoutes(app: FastifyInstance) {
       targetId: updated.id,
       targetName: updated.title,
       metadata: body.reason ? { reason: body.reason } : undefined,
+    });
+    safeNotifyTeacher({
+      teacherProfileId: course.instructorId,
+      kind: "COURSE_REJECTED",
+      title: "Course not approved",
+      body: body.reason
+        ? `“${updated.title}” was not approved: ${body.reason}`
+        : `“${updated.title}” was not approved.`,
+      href: `/courses/${updated.id}`,
+      metadata: { courseId: updated.id, reason: body.reason ?? null },
     });
     return { course: updated };
   });

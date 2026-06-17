@@ -11,6 +11,7 @@ import { teacherQnARoutes } from "./qna/qna.routes.js";
 import { teacherReviewsRoutes } from "./reviews/reviews.routes.js";
 import { teacherEarningsRoutes } from "./earnings/earnings.routes.js";
 import { teacherMetaRoutes } from "./meta/meta.routes.js";
+import { teacherNotificationRoutes } from "./notifications/notifications.routes.js";
 
 export async function registerTeacherModules(app: FastifyInstance) {
   await app.register(teacherAuthRoutes, { prefix: "/api/teacher/auth" });
@@ -26,4 +27,5 @@ export async function registerTeacherModules(app: FastifyInstance) {
   await app.register(teacherQnARoutes, { prefix: "/api/teacher/qna" });
   await app.register(teacherEarningsRoutes, { prefix: "/api/teacher/earnings" });
   await app.register(teacherMetaRoutes, { prefix: "/api/teacher/meta" });
+  await app.register(teacherNotificationRoutes, { prefix: "/api/teacher/notifications" });
 }

@@ -2,6 +2,7 @@ import { prisma } from "../../../lib/prisma.js";
 import { badRequest, notFound } from "../../../lib/errors.js";
 import { requireEnrollment } from "../shared/enrollment-access.service.js";
 import { syncCourseReviewStats } from "../../../lib/review-stats.js";
+import { safeNotifyTeacher, notifyTeacherForCourse } from "../../../lib/teacher-notifications.js";
 
 async function requireCompletedEnrollment(studentId: string, courseId: string) {
   const enrollment = await requireEnrollment(studentId, courseId);
@@ -37,6 +38,21 @@ export async function upsert(
   });
 
   await syncCourseReviewStats(input.courseId);
+
+  const course = await prisma.course.findUnique({
+    where: { id: input.courseId },
+    select: { title: true, instructorId: true },
+  });
+  if (course) {
+    safeNotifyTeacher({
+      teacherProfileId: course.instructorId,
+      kind: "NEW_REVIEW",
+      title: "New course review",
+      body: `A student left a ${input.rating}-star review on ${course.title}`,
+      href: `/courses/${input.courseId}/reviews`,
+      metadata: { courseId: input.courseId, reviewId: review.id, rating: input.rating },
+    });
+  }
 
   return review;
 }

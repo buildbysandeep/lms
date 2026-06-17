@@ -6,6 +6,7 @@ import { notFound } from "../../../lib/errors.js";
 import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
 import { buildListResponse, paginate, paginationSchema } from "../../../lib/pagination.js";
 import { logAudit } from "../../../lib/audit.js";
+import { safeNotifyTeacher } from "../../../lib/teacher-notifications.js";
 import { registerTeacherModerationRoutes } from "./teachers.moderation.js";
 
 export async function teacherRoutes(app: FastifyInstance) {
@@ -116,6 +117,26 @@ export async function teacherRoutes(app: FastifyInstance) {
       targetType: "TeacherProfile",
       targetId: teacher.id,
     });
+    if (body.status === "VERIFIED") {
+      safeNotifyTeacher({
+        teacherProfileId: teacher.id,
+        kind: "VERIFICATION_VERIFIED",
+        title: "Account verified",
+        body: "Your instructor account has been verified. You can now publish courses.",
+        href: "/profile",
+      });
+    } else if (body.status === "PENDING" || body.status === "REJECTED") {
+      safeNotifyTeacher({
+        teacherProfileId: teacher.id,
+        kind: "VERIFICATION_REVOKED",
+        title: "Verification updated",
+        body:
+          body.status === "REJECTED"
+            ? "Your instructor verification was rejected."
+            : "Your verified badge has been removed.",
+        href: "/profile",
+      });
+    }
     return { teacher };
   });
 

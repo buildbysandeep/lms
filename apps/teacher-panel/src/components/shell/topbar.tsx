@@ -1,12 +1,19 @@
 "use client";
 
-import { Bell, LogOut, Search } from "lucide-react";
+import { LogOut, Search } from "lucide-react";
 import Link from "next/link";
 import { initials } from "@lms/ui";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 type User = { name: string; email: string; avatarUrl: string | null };
 
-export function Topbar({ user }: { user: User }) {
+export function Topbar({
+  user,
+  initialUnreadCount = 0,
+}: {
+  user: User;
+  initialUnreadCount?: number;
+}) {
   async function doLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     window.location.href = "/login";
@@ -23,10 +30,7 @@ export function Topbar({ user }: { user: User }) {
         />
       </div>
       <div className="flex items-center gap-4">
-        <button className="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant hover:bg-surface-container">
-          <Bell className="h-4 w-4" />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-error" />
-        </button>
+        <NotificationBell initialUnreadCount={initialUnreadCount} />
         <Link
           href="/profile"
           className="flex items-center gap-3 rounded-full bg-surface-container-high px-3 py-1.5 text-sm hover:bg-surface-container"

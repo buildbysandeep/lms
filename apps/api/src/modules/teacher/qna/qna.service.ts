@@ -2,6 +2,7 @@ import { prisma } from "../../../lib/prisma.js";
 import { filterReplyMessages, isSeedDuplicateMessage } from "../../../lib/qna-messages.js";
 import { forbidden, notFound } from "../../../lib/errors.js";
 import { assertCourseOwnership } from "../shared/course-access.service.js";
+import { markTeacherNotificationsReadForThread } from "../../../lib/teacher-notifications.js";
 
 async function assertThreadOwnership(threadId: string, teacherProfileId: string | null) {
   const thread = await prisma.qnAThread.findUnique({
@@ -142,6 +143,9 @@ export async function listCourseThreads(
 
 export async function getThread(threadId: string, teacherProfileId: string | null) {
   const thread = await assertThreadOwnership(threadId, teacherProfileId);
+  if (teacherProfileId) {
+    void markTeacherNotificationsReadForThread(teacherProfileId, threadId);
+  }
   const messages = await prisma.qnAMessage.findMany({
     where: { threadId },
     orderBy: { createdAt: "asc" },

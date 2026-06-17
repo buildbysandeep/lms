@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "./prisma.js";
 import type { Prisma } from "@prisma/client";
+import { safeNotifyTeacher } from "./teacher-notifications.js";
 
 export type FinalizePurchaseInput = {
   purchaseId: string;
@@ -16,6 +17,23 @@ export type FinalizePurchaseInput = {
  */
 export async function finalizePurchaseAndEnroll(input: FinalizePurchaseInput) {
   const { purchaseId, paymentBrand, paymentLast4, receiptUrl, metadata } = input;
+
+  const purchaseMeta = await prisma.purchase.findUnique({
+    where: { id: purchaseId },
+    select: { studentId: true, courseId: true },
+  });
+  const hadEnrollment =
+    purchaseMeta?.courseId != null &&
+    Boolean(
+      await prisma.enrollment.findUnique({
+        where: {
+          studentId_courseId: {
+            studentId: purchaseMeta.studentId,
+            courseId: purchaseMeta.courseId,
+          },
+        },
+      }),
+    );
 
   await prisma.$transaction(async (tx) => {
     const purchase = await tx.purchase.findUnique({
@@ -102,6 +120,10 @@ export async function finalizePurchaseAndEnroll(input: FinalizePurchaseInput) {
       },
     });
   });
+
+  if (purchaseMeta?.courseId && !hadEnrollment) {
+    void notifyNewEnrollment(purchaseMeta.courseId, purchaseMeta.studentId);
+  }
 }
 
 /** Free or dev checkout: create completed purchase + enroll in one transaction. */
@@ -183,7 +205,31 @@ export async function enrollFreeOrDevCourse(
     });
   });
 
+  void notifyNewEnrollment(courseId, studentId);
+
   return prisma.enrollment.findUniqueOrThrow({
     where: { studentId_courseId: { studentId, courseId } },
+  });
+}
+
+async function notifyNewEnrollment(courseId: string, studentId: string) {
+  const [course, student] = await Promise.all([
+    prisma.course.findUnique({
+      where: { id: courseId },
+      select: { title: true, instructorId: true },
+    }),
+    prisma.studentProfile.findUnique({
+      where: { id: studentId },
+      include: { user: { select: { name: true } } },
+    }),
+  ]);
+  if (!course || !student) return;
+  safeNotifyTeacher({
+    teacherProfileId: course.instructorId,
+    kind: "NEW_ENROLLMENT",
+    title: "New student enrollment",
+    body: `${student.user.name} enrolled in ${course.title}`,
+    href: `/courses/${courseId}/students`,
+    metadata: { courseId, studentId },
   });
 }

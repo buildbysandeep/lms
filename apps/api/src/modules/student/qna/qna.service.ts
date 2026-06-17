@@ -3,6 +3,7 @@ import { prisma } from "../../../lib/prisma.js";
 import { forbidden, notFound } from "../../../lib/errors.js";
 import { requireEnrollment } from "../shared/enrollment-access.service.js";
 import { filterReplyMessages, isSeedDuplicateMessage } from "../../../lib/qna-messages.js";
+import { notifyTeacherForCourse } from "../../../lib/teacher-notifications.js";
 
 export type ThreadFilters = {
   status?: "OPEN" | "ANSWERED" | "LOCKED";
@@ -178,7 +179,7 @@ export async function createThread(
   input: { courseId: string; title: string; body: string; moduleHint?: string | null },
 ) {
   await requireEnrollment(studentId, input.courseId);
-  return prisma.qnAThread.create({
+  const thread = await prisma.qnAThread.create({
     data: {
       courseId: input.courseId,
       authorId: userId,
@@ -187,6 +188,16 @@ export async function createThread(
       moduleHint: input.moduleHint ?? null,
     },
   });
+
+  void notifyTeacherForCourse(input.courseId, ({ courseId, courseTitle }) => ({
+    kind: "QNA_NEW_QUESTION",
+    title: "New Q&A question",
+    body: `“${input.title}” on ${courseTitle}`,
+    href: `/courses/${courseId}/qna/${thread.id}`,
+    metadata: { courseId, threadId: thread.id },
+  }));
+
+  return thread;
 }
 
 export async function replyToThread(
@@ -207,6 +218,15 @@ export async function replyToThread(
     where: { id: threadId },
     data: { lastActivityAt: new Date() },
   });
+
+  void notifyTeacherForCourse(thread.courseId, ({ courseId, courseTitle }) => ({
+    kind: "QNA_NEW_REPLY",
+    title: "New Q&A reply",
+    body: `A student replied on “${thread.title}” in ${courseTitle}`,
+    href: `/courses/${courseId}/qna/${threadId}`,
+    metadata: { courseId, threadId },
+  }));
+
   return msg;
 }
 
