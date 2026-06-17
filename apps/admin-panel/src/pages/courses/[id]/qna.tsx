@@ -60,7 +60,7 @@ export default function CourseQnAPage() {
 
   return (
     <CourseDetailShell>
-      {isLoading || !data ? (
+      {isLoading || !data || !id ? (
         <p className="text-sm text-on-surface-variant">Loading Q&A…</p>
       ) : (
         <div className="space-y-6">
@@ -95,7 +95,11 @@ export default function CourseQnAPage() {
               <p className="text-sm text-on-surface-variant">No threads yet.</p>
             ) : (
               data.items.map((t) => (
-                <div key={t.id} className="surface-card flex items-start gap-4 p-5">
+                <Link
+                  key={t.id}
+                  href={`/courses/${id}/qna/${t.id}`}
+                  className="surface-card flex items-start gap-4 p-5 transition hover:bg-surface-container-low/50"
+                >
                   {t.author?.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={t.author.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
@@ -112,6 +116,9 @@ export default function CourseQnAPage() {
                       >
                         {t.status}
                       </span>
+                      {t.moduleHint && (
+                        <span className="chip bg-primary/10 text-primary">{t.moduleHint}</span>
+                      )}
                     </div>
                     <p className="mt-1 line-clamp-2 text-sm text-on-surface-variant">{t.preview}</p>
                     <p className="mt-2 flex items-center gap-3 text-xs text-on-surface-variant">
@@ -126,7 +133,7 @@ export default function CourseQnAPage() {
                       )}
                     </p>
                   </div>
-                </div>
+                </Link>
               ))
             )}
           </div>

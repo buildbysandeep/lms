@@ -2,19 +2,21 @@ import { prisma } from "../../../lib/prisma.js";
 import { forbidden, notFound } from "../../../lib/errors.js";
 import { assertCourseOwnership } from "../shared/course-access.service.js";
 
-async function assertReviewOwnership(reviewId: string, teacherProfileId: string) {
+async function assertReviewOwnership(reviewId: string, teacherProfileId: string | null) {
   const review = await prisma.review.findUnique({
     where: { id: reviewId },
     include: { course: { select: { id: true, instructorId: true } } },
   });
   if (!review) throw notFound("Review not found");
-  if (review.course.instructorId !== teacherProfileId) throw forbidden();
+  if (teacherProfileId !== null && review.course.instructorId !== teacherProfileId) {
+    throw forbidden();
+  }
   return review;
 }
 
 export async function listReviews(
   courseId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   filter: { status?: "all" | "unanswered" | "five-star"; sortBy?: "newest" | "oldest" },
 ) {
   await assertCourseOwnership(courseId, teacherProfileId);
@@ -65,6 +67,7 @@ export async function listReviews(
       average: avg,
       total: approved.length,
       pending: all.filter((r) => r.status === "PENDING").length,
+      rejected: all.filter((r) => r.status === "REJECTED").length,
       histogram,
       sentiment: ["Architectural Clarity", "Supportive", "Deep Dive", "Well-paced"],
       topPercent: avg >= 4.8 ? 5 : avg >= 4.5 ? 10 : null,
@@ -91,7 +94,7 @@ export async function listReviews(
 
 export async function respondToReview(
   reviewId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   body: string,
 ) {
   await assertReviewOwnership(reviewId, teacherProfileId);
@@ -101,7 +104,7 @@ export async function respondToReview(
   });
 }
 
-export async function clearResponse(reviewId: string, teacherProfileId: string) {
+export async function clearResponse(reviewId: string, teacherProfileId: string | null) {
   await assertReviewOwnership(reviewId, teacherProfileId);
   return prisma.review.update({
     where: { id: reviewId },

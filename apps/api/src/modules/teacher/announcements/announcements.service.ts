@@ -2,13 +2,15 @@ import { prisma } from "../../../lib/prisma.js";
 import { assertCourseOwnership } from "../shared/course-access.service.js";
 import { forbidden, notFound } from "../../../lib/errors.js";
 
-async function ensureAnnouncementOwnership(id: string, teacherProfileId: string) {
+async function ensureAnnouncementOwnership(id: string, teacherProfileId: string | null) {
   const ann = await prisma.courseAnnouncement.findUnique({
     where: { id },
     include: { course: { select: { id: true, instructorId: true } } },
   });
   if (!ann) throw notFound("Announcement not found");
-  if (ann.course.instructorId !== teacherProfileId) throw forbidden("Not your announcement");
+  if (teacherProfileId !== null && ann.course.instructorId !== teacherProfileId) {
+    throw forbidden("Not your announcement");
+  }
   return ann;
 }
 
@@ -60,7 +62,7 @@ export interface AnnouncementInput {
 
 export async function createAnnouncement(
   courseId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   userId: string,
   data: AnnouncementInput,
 ) {
@@ -82,7 +84,7 @@ export async function createAnnouncement(
 
 export async function updateAnnouncement(
   id: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   data: Partial<AnnouncementInput>,
 ) {
   const ann = await ensureAnnouncementOwnership(id, teacherProfileId);
@@ -108,13 +110,13 @@ export async function updateAnnouncement(
   });
 }
 
-export async function deleteAnnouncement(id: string, teacherProfileId: string) {
+export async function deleteAnnouncement(id: string, teacherProfileId: string | null) {
   await ensureAnnouncementOwnership(id, teacherProfileId);
   await prisma.courseAnnouncement.delete({ where: { id } });
   return { ok: true };
 }
 
-export async function sendAnnouncement(id: string, teacherProfileId: string) {
+export async function sendAnnouncement(id: string, teacherProfileId: string | null) {
   const ann = await ensureAnnouncementOwnership(id, teacherProfileId);
   const reach = await prisma.enrollment.count({
     where: { courseId: ann.courseId, status: "ACTIVE" },
@@ -129,7 +131,7 @@ export async function sendAnnouncement(id: string, teacherProfileId: string) {
   });
 }
 
-export async function getAnnouncementDetail(id: string, teacherProfileId: string) {
+export async function getAnnouncementDetail(id: string, teacherProfileId: string | null) {
   const ann = await ensureAnnouncementOwnership(id, teacherProfileId);
   const [readCount, activeLearners] = await Promise.all([
     prisma.courseAnnouncementRead.count({ where: { announcementId: id } }),

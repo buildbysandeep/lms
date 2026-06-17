@@ -1,29 +1,10 @@
+import Link from "next/link";
 import { useRouter } from "next/router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Star, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Star } from "lucide-react";
 import { api } from "@/lib/api";
-import { initials, relativeTime } from "@lms/ui";
-import { Button } from "@lms/ui";
-import { toast } from "sonner";
 import { CourseDetailShell } from "@/components/course-detail/shell";
-
-type ReviewItem = {
-  id: string;
-  rating: number;
-  comment: string | null;
-  status: "PENDING" | "APPROVED" | "REJECTED";
-  moderatedAt: string | null;
-  teacherResponse: string | null;
-  respondedAt: string | null;
-  helpfulCount: number;
-  createdAt: string;
-  student: {
-    id: string;
-    name: string;
-    email: string;
-    avatarUrl: string | null;
-  };
-};
+import { ReviewItem } from "@/components/course-detail/reviews/review-item";
 
 type Response = {
   summary: {
@@ -32,56 +13,68 @@ type Response = {
     pending: number;
     rejected: number;
     histogram: Record<string, number>;
+    sentiment: string[];
+    topPercent: number | null;
   };
-  items: ReviewItem[];
-};
-
-const STATUS_CHIP: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-900",
-  APPROVED: "bg-secondary/10 text-secondary",
-  REJECTED: "bg-error-container/60 text-on-error-container",
+  items: {
+    id: string;
+    rating: number;
+    comment: string | null;
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    teacherResponse: string | null;
+    respondedAt: string | null;
+    helpfulCount: number;
+    createdAt: string;
+    student: {
+      id: string;
+      name: string;
+      avatarUrl: string | null;
+      enrolledAt?: string;
+      progress: number;
+    };
+  }[];
 };
 
 export default function CourseReviewsPage() {
   const router = useRouter();
   const id = typeof router.query.id === "string" ? router.query.id : undefined;
-  const queryClient = useQueryClient();
+  const statusFilter = typeof router.query.status === "string" ? router.query.status : "";
+
+  const qs = new URLSearchParams();
+  if (statusFilter) qs.set("status", statusFilter);
+  const queryString = qs.toString();
 
   const { data, isLoading } = useQuery<Response>({
-    queryKey: ["admin-course-reviews", id],
-    queryFn: async () => (await api.get<Response>(`/admin/courses/${id}/reviews`)).data,
+    queryKey: ["admin-course-reviews", id, statusFilter],
+    queryFn: async () =>
+      (
+        await api.get<Response>(
+          `/admin/courses/${id}/reviews${queryString ? `?${queryString}` : ""}`,
+        )
+      ).data,
     enabled: Boolean(id),
-  });
-
-  const moderate = useMutation({
-    mutationFn: async ({ reviewId, status }: { reviewId: string; status: "APPROVED" | "REJECTED" }) =>
-      (await api.patch(`/admin/reviews/${reviewId}/status`, { status })).data,
-    onSuccess: (_, vars) => {
-      toast.success(vars.status === "APPROVED" ? "Review approved" : "Review rejected");
-      queryClient.invalidateQueries({ queryKey: ["admin-course-reviews", id] });
-      queryClient.invalidateQueries({ queryKey: ["admin-course", id] });
-    },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed"),
   });
 
   return (
     <CourseDetailShell>
-      {isLoading || !data ? (
+      {isLoading || !data || !id ? (
         <p className="text-sm text-on-surface-variant">Loading reviews…</p>
       ) : (
         <div className="space-y-6">
-          <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <div className="surface-card p-5">
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_2fr]">
+            <div className="surface-card p-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                Published avg
+                Average rating
               </p>
-              <div className="mt-2 flex items-end gap-2">
-                <p className="font-headline text-4xl font-extrabold">{data.summary.average.toFixed(2)}</p>
-                <div className="mb-1 flex">
+              <div className="mt-3 flex items-end gap-3">
+                <p className="font-headline text-5xl font-extrabold text-on-surface">
+                  {data.summary.average.toFixed(2)}
+                </p>
+                <div className="mb-2 flex">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <Star
                       key={n}
-                      className={`h-3.5 w-3.5 ${
+                      className={`h-4 w-4 ${
                         n <= Math.round(data.summary.average)
                           ? "fill-tertiary text-tertiary"
                           : "text-outline-variant"
@@ -90,129 +83,80 @@ export default function CourseReviewsPage() {
                   ))}
                 </div>
               </div>
-              <p className="text-sm text-on-surface-variant">{data.summary.total} approved</p>
+              <p className="text-sm text-on-surface-variant">{data.summary.total} published</p>
+              {data.summary.pending > 0 && (
+                <p className="mt-2 text-xs font-bold text-amber-700">
+                  {data.summary.pending} awaiting approval
+                </p>
+              )}
+              {data.summary.topPercent && (
+                <p className="mt-2 text-xs font-bold text-secondary">
+                  Top {data.summary.topPercent}% of courses
+                </p>
+              )}
             </div>
-            <div className="surface-card p-5">
+
+            <div className="surface-card p-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                Pending approval
+                Rating distribution
               </p>
-              <p className="mt-2 font-headline text-4xl font-extrabold text-amber-700">
-                {data.summary.pending}
-              </p>
-            </div>
-            <div className="surface-card p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                Rejected
-              </p>
-              <p className="mt-2 font-headline text-4xl font-extrabold">{data.summary.rejected}</p>
-            </div>
-            <div className="surface-card p-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
-                Rating breakdown
-              </p>
-              <ul className="mt-3 space-y-1 text-xs">
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <li key={n} className="flex items-center gap-2">
-                    <span className="w-3">{n}</span>
-                    <div className="h-1.5 flex-1 rounded-full bg-surface-container-high">
-                      <div
-                        className="h-1.5 rounded-full bg-tertiary"
-                        style={{
-                          width: `${data.summary.total ? ((data.summary.histogram[String(n)] ?? 0) / data.summary.total) * 100 : 0}%`,
-                        }}
-                      />
-                    </div>
-                    <span className="w-6 text-right text-on-surface-variant">
-                      {data.summary.histogram[String(n)] ?? 0}
-                    </span>
-                  </li>
-                ))}
+              <ul className="mt-4 space-y-2">
+                {[5, 4, 3, 2, 1].map((n) => {
+                  const count = data.summary.histogram[String(n)] ?? 0;
+                  const pct = data.summary.total ? (count / data.summary.total) * 100 : 0;
+                  return (
+                    <li key={n} className="flex items-center gap-3 text-sm">
+                      <span className="flex w-6 items-center gap-1 text-xs font-bold text-on-surface-variant">
+                        {n}
+                        <Star className="h-3 w-3 fill-tertiary text-tertiary" />
+                      </span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-container-high">
+                        <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="w-10 text-right text-xs text-on-surface-variant">{count}</span>
+                    </li>
+                  );
+                })}
               </ul>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {data.summary.sentiment.map((s) => (
+                  <span key={s} className="chip bg-primary/10 text-primary">
+                    {s}
+                  </span>
+                ))}
+              </div>
             </div>
           </section>
 
+          <nav className="flex items-center gap-2">
+            {[
+              { label: "All reviews", val: "" },
+              { label: "Awaiting response", val: "unanswered" },
+              { label: "5-star", val: "five-star" },
+            ].map((o) => (
+              <Link
+                key={o.label}
+                href={`/courses/${id}/reviews${o.val ? `?status=${o.val}` : ""}`}
+                className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${
+                  statusFilter === o.val
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-outline-variant/60 bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container"
+                }`}
+              >
+                {o.label}
+              </Link>
+            ))}
+          </nav>
+
           <div className="space-y-4">
             {data.items.length === 0 ? (
-              <p className="text-sm text-on-surface-variant">No reviews yet.</p>
+              <div className="surface-card flex flex-col items-center gap-2 py-16 text-center text-on-surface-variant">
+                <Star className="h-8 w-8" />
+                <p className="font-semibold">No reviews yet</p>
+                <p className="text-sm">When students leave reviews, they&apos;ll appear here.</p>
+              </div>
             ) : (
-              data.items.map((r) => (
-                <div key={r.id} className="surface-card p-6">
-                  <header className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      {r.student.avatarUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={r.student.avatarUrl}
-                          alt=""
-                          className="h-10 w-10 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                          {initials(r.student.name)}
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-semibold">{r.student.name}</p>
-                        <p className="text-xs text-on-surface-variant">{r.student.email}</p>
-                        <div className="mt-1 flex items-center gap-2">
-                          <div className="flex">
-                            {[1, 2, 3, 4, 5].map((n) => (
-                              <Star
-                                key={n}
-                                className={`h-3.5 w-3.5 ${
-                                  n <= r.rating ? "fill-tertiary text-tertiary" : "text-outline-variant"
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <span className="text-xs text-on-surface-variant">
-                            {relativeTime(r.createdAt)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-bold ${STATUS_CHIP[r.status]}`}
-                    >
-                      {r.status}
-                    </span>
-                  </header>
-
-                  {r.comment && (
-                    <p className="mt-3 whitespace-pre-wrap text-sm text-on-surface">{r.comment}</p>
-                  )}
-
-                  {r.teacherResponse && (
-                    <div className="mt-4 rounded-xl border-l-4 border-l-primary bg-primary/5 p-4">
-                      <p className="text-xs font-bold uppercase tracking-wider text-primary">
-                        Instructor response
-                        {r.respondedAt && ` · ${relativeTime(r.respondedAt)}`}
-                      </p>
-                      <p className="mt-2 whitespace-pre-wrap text-sm">{r.teacherResponse}</p>
-                    </div>
-                  )}
-
-                  {r.status === "PENDING" && (
-                    <div className="mt-4 flex gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() => moderate.mutate({ reviewId: r.id, status: "APPROVED" })}
-                        disabled={moderate.isPending}
-                      >
-                        <Check className="mr-1 h-4 w-4" /> Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => moderate.mutate({ reviewId: r.id, status: "REJECTED" })}
-                        disabled={moderate.isPending}
-                      >
-                        <X className="mr-1 h-4 w-4" /> Reject
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))
+              data.items.map((r) => <ReviewItem key={r.id} r={r} courseId={id} />)
             )}
           </div>
         </div>

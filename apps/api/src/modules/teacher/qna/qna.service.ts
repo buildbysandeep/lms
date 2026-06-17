@@ -3,13 +3,15 @@ import { filterReplyMessages, isSeedDuplicateMessage } from "../../../lib/qna-me
 import { forbidden, notFound } from "../../../lib/errors.js";
 import { assertCourseOwnership } from "../shared/course-access.service.js";
 
-async function assertThreadOwnership(threadId: string, teacherProfileId: string) {
+async function assertThreadOwnership(threadId: string, teacherProfileId: string | null) {
   const thread = await prisma.qnAThread.findUnique({
     where: { id: threadId },
     include: { course: { select: { id: true, title: true, instructorId: true } } },
   });
   if (!thread) throw notFound("Thread not found");
-  if (thread.course.instructorId !== teacherProfileId) throw forbidden("Not your thread");
+  if (teacherProfileId !== null && thread.course.instructorId !== teacherProfileId) {
+    throw forbidden("Not your thread");
+  }
   return thread;
 }
 
@@ -138,7 +140,7 @@ export async function listCourseThreads(
   };
 }
 
-export async function getThread(threadId: string, teacherProfileId: string) {
+export async function getThread(threadId: string, teacherProfileId: string | null) {
   const thread = await assertThreadOwnership(threadId, teacherProfileId);
   const messages = await prisma.qnAMessage.findMany({
     where: { threadId },
@@ -178,17 +180,18 @@ export async function getThread(threadId: string, teacherProfileId: string) {
 
 export async function reply(
   threadId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   userId: string,
   body: string,
   attachments?: unknown,
 ) {
   await assertThreadOwnership(threadId, teacherProfileId);
+  const authorKind = teacherProfileId === null ? "ADMIN" : "TEACHER";
   const msg = await prisma.qnAMessage.create({
     data: {
       threadId,
       authorId: userId,
-      authorKind: "TEACHER",
+      authorKind,
       body,
       attachments: (attachments ?? null) as never,
     },
@@ -200,7 +203,7 @@ export async function reply(
   return msg;
 }
 
-export async function markAnswered(threadId: string, teacherProfileId: string) {
+export async function markAnswered(threadId: string, teacherProfileId: string | null) {
   await assertThreadOwnership(threadId, teacherProfileId);
   return prisma.qnAThread.update({
     where: { id: threadId },
