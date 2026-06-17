@@ -1,4 +1,50 @@
-import { useState } from "react"; import Link from "next/link"; import { useRouter } from "next/router"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   ArrowLeft, CheckCircle2, BookOpen, Wallet, Star, Ban, Pencil, ExternalLink, } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Avatar, AvatarFallback, AvatarImage, Tabs, TabsContent, TabsList, TabsTrigger, Skeleton, Input, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@lms/ui";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  Pencil,
+  ShieldOff,
+  Star,
+  UserX,
+  Wallet,
+} from "lucide-react";
+import { api } from "@/lib/api";
+import { PageHeader } from "@/components/shell/page-header";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Input,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@lms/ui";
 import { formatCurrency, initials, relativeTime } from "@/lib/utils";
 import { StatusBadge } from "./students";
 import { instructorProfileUrl } from "@/lib/panel-urls";
@@ -8,6 +54,8 @@ type TeacherDetail = {
     id: string;
     slug: string;
     userId: string;
+    profilePublic: boolean;
+    publicDisabled: boolean;
     sharePercent: number;
     totalEarningsCents: number;
     totalPayoutsCents: number;
@@ -58,10 +106,18 @@ export function TeacherDetailPage() {
     enabled: Boolean(id),
   });
 
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["teacher", id] });
+
   const verificationMutation = useMutation({
     mutationFn: async (status: "VERIFIED" | "PENDING" | "REJECTED") =>
       (await api.patch(`/admin/teachers/${id}/verification`, { status })).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["teacher", id] }),
+    onSuccess: invalidate,
+  });
+
+  const moderationMutation = useMutation({
+    mutationFn: async (body: { profilePublic?: boolean; publicDisabled?: boolean }) =>
+      (await api.patch(`/admin/teachers/${id}/moderation`, body)).data,
+    onSuccess: invalidate,
   });
 
   const shareMutation = useMutation({
@@ -69,7 +125,7 @@ export function TeacherDetailPage() {
       (await api.patch(`/admin/teachers/${id}/share`, { sharePercent })).data,
     onSuccess: () => {
       setShareOpen(false);
-      void queryClient.invalidateQueries({ queryKey: ["teacher", id] });
+      invalidate();
     },
   });
 
@@ -87,39 +143,100 @@ export function TeacherDetailPage() {
         actions={
           <>
             <Button size="sm" variant="outline" asChild>
-              <Link href="/teachers"><ArrowLeft className="h-4 w-4" /> Back</Link>
+              <Link href="/teachers">
+                <ArrowLeft className="h-4 w-4" /> Back
+              </Link>
             </Button>
-            {t.slug ? (
+            {t.slug && t.profilePublic && !t.publicDisabled ? (
               <Button size="sm" variant="outline" asChild>
                 <a href={instructorProfileUrl(t.slug)} target="_blank" rel="noreferrer">
                   <ExternalLink className="h-4 w-4" /> View profile
                 </a>
               </Button>
             ) : null}
-            {t.verificationStatus !== "VERIFIED" ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => verificationMutation.mutate("VERIFIED")}
-              >
-                <CheckCircle2 className="h-4 w-4" /> Verify
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="destructive"
-                onClick={() => verificationMutation.mutate("REJECTED")}
-              >
-                <Ban className="h-4 w-4" /> Revoke
-              </Button>
-            )}
-            <Dialog open={shareOpen} onOpenChange={(open) => {
-              setShareOpen(open);
-              if (open) setShare(t.sharePercent);
-            }}>
-              <DialogTrigger asChild>
-                <Button size="sm"><Pencil className="h-4 w-4" /> Edit share</Button>
-              </DialogTrigger>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="secondary">
+                  Actions
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>Moderation</DropdownMenuLabel>
+                <DropdownMenuItem
+                  disabled={moderationMutation.isPending}
+                  onSelect={() =>
+                    moderationMutation.mutate({ profilePublic: !t.profilePublic })
+                  }
+                >
+                  {t.profilePublic ? (
+                    <>
+                      <EyeOff className="h-4 w-4" />
+                      Hide profile
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="h-4 w-4" />
+                      Show profile
+                    </>
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={moderationMutation.isPending}
+                  onSelect={() =>
+                    moderationMutation.mutate({ publicDisabled: !t.publicDisabled })
+                  }
+                >
+                  {t.publicDisabled ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" />
+                      Enable public listing
+                    </>
+                  ) : (
+                    <>
+                      <UserX className="h-4 w-4" />
+                      Disable public listing
+                    </>
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="mx-1 my-1 h-px bg-outline-variant/40" />
+                <DropdownMenuLabel>Verification</DropdownMenuLabel>
+                {t.verificationStatus !== "VERIFIED" ? (
+                  <DropdownMenuItem
+                    disabled={verificationMutation.isPending}
+                    onSelect={() => verificationMutation.mutate("VERIFIED")}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Verify instructor
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    disabled={verificationMutation.isPending}
+                    onSelect={() => verificationMutation.mutate("PENDING")}
+                  >
+                    <ShieldOff className="h-4 w-4" />
+                    Revoke verification
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator className="mx-1 my-1 h-px bg-outline-variant/40" />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setShare(t.sharePercent);
+                    setShareOpen(true);
+                  }}
+                >
+                  <Pencil className="h-4 w-4" />
+                  Edit revenue share
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Dialog
+              open={shareOpen}
+              onOpenChange={(open) => {
+                setShareOpen(open);
+                if (open) setShare(t.sharePercent);
+              }}
+            >
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Update revenue share</DialogTitle>
@@ -138,7 +255,9 @@ export function TeacherDetailPage() {
                   </p>
                 </div>
                 <DialogFooter>
-                  <Button variant="outline" onClick={() => setShareOpen(false)}>Cancel</Button>
+                  <Button variant="outline" onClick={() => setShareOpen(false)}>
+                    Cancel
+                  </Button>
                   <Button
                     onClick={() => shareMutation.mutate(share)}
                     disabled={shareMutation.isPending}
@@ -164,17 +283,25 @@ export function TeacherDetailPage() {
                 <CardTitle>{t.user.name}</CardTitle>
                 <p className="text-sm text-on-surface-variant">{t.user.email}</p>
               </div>
-              <StatusBadge status={t.verificationStatus} />
+              <div className="flex flex-wrap justify-center gap-2">
+                <StatusBadge status={t.verificationStatus} />
+                {!t.profilePublic ? (
+                  <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-xs font-semibold text-on-surface-variant">
+                    Profile hidden
+                  </span>
+                ) : null}
+                {t.publicDisabled ? (
+                  <span className="rounded-full bg-error-container px-2.5 py-0.5 text-xs font-semibold text-on-error-container">
+                    Public disabled
+                  </span>
+                ) : null}
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <MiniKpi icon={Wallet} label="Lifetime earnings" value={formatCurrency(t.totalEarningsCents)} />
             <MiniKpi icon={Wallet} label="Paid out" value={formatCurrency(t.totalPayoutsCents)} />
-            <MiniKpi
-              icon={BookOpen}
-              label="Courses"
-              value={`${t.courses.length} total`}
-            />
+            <MiniKpi icon={BookOpen} label="Courses" value={`${t.courses.length} total`} />
             <MiniKpi
               icon={Star}
               label="Avg rating"
@@ -217,7 +344,8 @@ export function TeacherDetailPage() {
                           {c.title}
                         </Link>
                         <p className="text-xs text-on-surface-variant">
-                          {c.category?.name ?? "Uncategorized"} • {c.totalStudents} students • {c._count.reviews} reviews
+                          {c.category?.name ?? "Uncategorized"} • {c.totalStudents} students •{" "}
+                          {c._count.reviews} reviews
                         </p>
                       </div>
                       <StatusBadge status={c.status} />

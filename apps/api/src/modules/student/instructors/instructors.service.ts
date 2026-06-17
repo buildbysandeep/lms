@@ -27,6 +27,10 @@ export async function getPublicInstructorProfile(slugOrLegacyId: string) {
 
   if (!teacher) throw notFound("Instructor not found");
 
+  if (!teacher.profilePublic || teacher.publicDisabled) {
+    throw notFound("Instructor not found");
+  }
+
   const resolvedSlug = teacher.slug ?? (await ensureTeacherSlug(teacher.id, teacher.user.name));
   if (!teacher.slug) {
     teacher =

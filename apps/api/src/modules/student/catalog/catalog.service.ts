@@ -7,20 +7,28 @@ import { getActiveGateway } from "../../payments/gateway.registry.js";
 import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
 import { resolveIntroVideoPlayback } from "../../../lib/intro-video-playback.js";
 import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
+import {
+  publiclyListedInstructorWhere,
+  publishedCourseFromListedInstructorWhere,
+} from "../../../lib/public-teacher.js";
 import { parseAssignmentBody } from "../../../lib/lesson-resources.js";
 
 async function publicInstructorRef(instructor: {
   id: string;
   slug: string | null;
+  profilePublic: boolean;
   user: { name: string; avatarUrl: string | null };
   headline?: string | null;
   rating?: number;
   bio?: string | null;
 }) {
-  const slug = instructor.slug ?? (await ensureTeacherSlug(instructor.id, instructor.user.name));
+  const slug = instructor.profilePublic
+    ? instructor.slug ?? (await ensureTeacherSlug(instructor.id, instructor.user.name))
+    : null;
   return {
     id: instructor.id,
     slug,
+    profilePublic: instructor.profilePublic,
     name: instructor.user.name,
     avatarUrl: instructor.user.avatarUrl,
     ...(instructor.headline !== undefined ? { headline: instructor.headline } : {}),
@@ -70,7 +78,11 @@ export type CatalogFilters = {
 export async function listCategories() {
   const categories = await prisma.category.findMany({
     orderBy: { name: "asc" },
-    include: { _count: { select: { courses: { where: { status: "PUBLISHED" } } } } },
+    include: {
+      _count: {
+        select: { courses: { where: publishedCourseFromListedInstructorWhere } },
+      },
+    },
   });
   return categories.map((c) => ({
     id: c.id,
@@ -88,7 +100,7 @@ export async function listCourses(filters: CatalogFilters, studentId?: string) {
   const page = Math.max(filters.page ?? 1, 1);
 
   const where: Prisma.CourseWhereInput = {
-    status: "PUBLISHED",
+    ...publishedCourseFromListedInstructorWhere,
   };
   if (filters.q) {
     where.OR = [
@@ -207,6 +219,10 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
     isEnrolled = !!e;
   }
 
+  if (course.instructor.publicDisabled && !isEnrolled) {
+    throw notFound("Course not found");
+  }
+
   // Resolve curriculum + playable URLs for free-preview lessons (so the public
   // course page can actually play them). Non-preview lessons expose no URL.
   const curriculum = (
@@ -290,6 +306,7 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
       ...(await publicInstructorRef({
         id: course.instructor.id,
         slug: course.instructor.slug,
+        profilePublic: course.instructor.profilePublic,
         user: course.instructor.user,
         headline: course.instructor.headline,
         rating: course.instructor.rating,
@@ -316,8 +333,13 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
 }
 
 export async function enroll(studentId: string, courseId: string): Promise<EnrollResult> {
-  const course = await prisma.course.findUnique({ where: { id: courseId } });
-  if (!course || course.status !== "PUBLISHED") throw notFound("Course not available");
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    include: { instructor: { select: { publicDisabled: true } } },
+  });
+  if (!course || course.status !== "PUBLISHED" || course.instructor.publicDisabled) {
+    throw notFound("Course not available");
+  }
 
   const existing = await prisma.enrollment.findUnique({
     where: { studentId_courseId: { studentId, courseId } },

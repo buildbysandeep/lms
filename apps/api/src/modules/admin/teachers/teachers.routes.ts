@@ -6,9 +6,12 @@ import { notFound } from "../../../lib/errors.js";
 import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
 import { buildListResponse, paginate, paginationSchema } from "../../../lib/pagination.js";
 import { logAudit } from "../../../lib/audit.js";
+import { registerTeacherModerationRoutes } from "./teachers.moderation.js";
 
 export async function teacherRoutes(app: FastifyInstance) {
   app.addHook("onRequest", app.requireAdmin);
+
+  await registerTeacherModerationRoutes(app);
 
   app.get("/", async (request) => {
     const query = paginationSchema

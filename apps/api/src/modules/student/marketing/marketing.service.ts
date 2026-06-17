@@ -1,16 +1,22 @@
 import { prisma } from "../../../lib/prisma.js";
 import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
+import {
+  publicProfileInstructorWhere,
+  publishedCourseFromListedInstructorWhere,
+} from "../../../lib/public-teacher.js";
 
 export async function getMarketingHome() {
   const [courseCount, studentCount, categories, featured, testimonials, instructors] = await Promise.all([
-    prisma.course.count({ where: { status: "PUBLISHED" } }),
+    prisma.course.count({ where: publishedCourseFromListedInstructorWhere }),
     prisma.user.count({ where: { kind: "STUDENT" } }),
     prisma.category.findMany({
       take: 6,
-      include: { _count: { select: { courses: { where: { status: "PUBLISHED" } } } } },
+      include: {
+        _count: { select: { courses: { where: publishedCourseFromListedInstructorWhere } } },
+      },
     }),
     prisma.course.findMany({
-      where: { status: "PUBLISHED", isFeatured: true },
+      where: { ...publishedCourseFromListedInstructorWhere, isFeatured: true },
       include: {
         instructor: { include: { user: { select: { name: true, avatarUrl: true } } } },
         category: true,
@@ -27,12 +33,12 @@ export async function getMarketingHome() {
       },
     }),
     prisma.teacherProfile.findMany({
-      where: { verificationStatus: "VERIFIED" },
+      where: { verificationStatus: "VERIFIED", ...publicProfileInstructorWhere },
       orderBy: { totalEarningsCents: "desc" },
       take: 4,
       include: {
         user: { select: { name: true, avatarUrl: true } },
-        _count: { select: { courses: { where: { status: "PUBLISHED" } } } },
+        _count: { select: { courses: { where: publishedCourseFromListedInstructorWhere } } },
       },
     }),
   ]);

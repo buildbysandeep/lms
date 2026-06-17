@@ -98,8 +98,11 @@ export async function getCourseHome(studentId: string, courseId: string) {
       instructor: {
         id: course.instructor.id,
         slug:
-          course.instructor.slug ??
-          (await ensureTeacherSlug(course.instructor.id, course.instructor.user.name)),
+          course.instructor.profilePublic && !course.instructor.publicDisabled
+            ? course.instructor.slug ??
+              (await ensureTeacherSlug(course.instructor.id, course.instructor.user.name))
+            : null,
+        profilePublic: course.instructor.profilePublic,
         name: course.instructor.user.name,
         avatarUrl: course.instructor.user.avatarUrl,
       },

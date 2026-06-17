@@ -270,6 +270,8 @@ model TeacherProfile {
   headline            String?
   expertise           String?
   verificationStatus  VerificationStatus @default(PENDING)
+  profilePublic         Boolean            @default(true)
+  publicDisabled        Boolean            @default(false)
   sharePercent        Int                @default(70)
   totalEarningsCents  Int                @default(0)
   totalPayoutsCents   Int                @default(0)
