@@ -52,6 +52,7 @@ type MarketingApiResponse = {
   }>;
   instructors: Array<{
     id: string;
+    slug: string;
     name: string;
     avatarUrl: string | null;
     headline: string | null;
@@ -98,6 +99,7 @@ type MarketingData = {
   }>;
   topInstructors: Array<{
     id: string;
+    slug: string;
     name: string;
     avatarUrl: string | null;
     headline: string | null;
@@ -154,6 +156,7 @@ export default async function MarketingHome() {
         })),
         topInstructors: data.instructors.map((instructor) => ({
           id: instructor.id,
+          slug: instructor.slug,
           name: instructor.name,
           avatarUrl: instructor.avatarUrl,
           headline: instructor.headline,
@@ -358,7 +361,11 @@ export default async function MarketingHome() {
             </h2>
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
               {d.topInstructors.slice(0, 4).map((t) => (
-                <div key={t.id} className="surface-card p-6 text-center">
+                <Link
+                  key={t.id}
+                  href={`/instructors/${t.slug}`}
+                  className="surface-card p-6 text-center transition hover:-translate-y-0.5 hover:shadow-lg"
+                >
                   <div
                     className="mx-auto mb-3 h-20 w-20 rounded-full bg-cover bg-center"
                     style={{
@@ -375,7 +382,7 @@ export default async function MarketingHome() {
                     </span>
                     <span>{t.courseCount.toLocaleString()} courses</span>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>

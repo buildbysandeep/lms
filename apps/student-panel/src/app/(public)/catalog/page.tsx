@@ -19,7 +19,7 @@ type CatalogResp = {
     level: string | null;
     language: string | null;
     isBestseller: boolean;
-    instructor: { name: string; avatarUrl: string | null };
+    instructor: { id: string; slug: string; name: string; avatarUrl: string | null };
     category: { name: string; slug: string } | null;
     inWishlist: boolean;
     isEnrolled: boolean;

@@ -13,10 +13,12 @@ import { studentHelpRoutes } from "./help/help.routes.js";
 import { studentMarketingRoutes } from "./marketing/marketing.routes.js";
 import { studentReviewsRoutes } from "./reviews/reviews.routes.js";
 import { studentAnnouncementsRoutes } from "./announcements/announcements.routes.js";
+import { studentInstructorsRoutes } from "./instructors/instructors.routes.js";
 
 export async function registerStudentModules(app: FastifyInstance) {
   await app.register(studentAuthRoutes, { prefix: "/api/student/auth" });
   await app.register(studentMarketingRoutes, { prefix: "/api/student/marketing" });
+  await app.register(studentInstructorsRoutes, { prefix: "/api/student/instructors" });
   await app.register(studentCatalogRoutes, { prefix: "/api/student/catalog" });
   await app.register(studentMyCoursesRoutes, { prefix: "/api/student/my-courses" });
   await app.register(studentCourseHomeRoutes, { prefix: "/api/student/courses" });

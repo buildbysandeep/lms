@@ -1,5 +1,8 @@
 import { prisma } from "../../../lib/prisma.js";
-import { notFound } from "../../../lib/errors.js";
+import { badRequest, notFound } from "../../../lib/errors.js";
+import { syncVideoStatus } from "../../../lib/media.js";
+import { resolveIntroVideoPlayback } from "../../../lib/intro-video-playback.js";
+import { allocateUniqueTeacherSlug } from "../../../lib/teacher-slug.js";
 
 export interface ProfileUpdate {
   name?: string;
@@ -12,6 +15,8 @@ export interface ProfileUpdate {
   youtubeUrl?: string | null;
   twitterHandle?: string | null;
   introVideoUrl?: string | null;
+  /** MediaAsset id when the intro was uploaded (stored in introVideoKey). */
+  introVideoAssetId?: string | null;
 }
 
 function computeCompleteness(u: {
@@ -85,6 +90,8 @@ export async function getProfile(userId: string) {
       youtubeUrl: user.teacherProfile.youtubeUrl,
       twitterHandle: user.teacherProfile.twitterHandle,
       introVideoUrl: user.teacherProfile.introVideoUrl,
+      introVideoAssetId: user.teacherProfile.introVideoKey,
+      slug: user.teacherProfile.slug,
       profileCompleteness: user.teacherProfile.profileCompleteness,
       joinedAt: user.teacherProfile.joinedAt,
     },
@@ -116,6 +123,7 @@ export async function updateProfile(userId: string, data: ProfileUpdate) {
   if (data.youtubeUrl !== undefined) tpData.youtubeUrl = data.youtubeUrl;
   if (data.twitterHandle !== undefined) tpData.twitterHandle = data.twitterHandle;
   if (data.introVideoUrl !== undefined) tpData.introVideoUrl = data.introVideoUrl;
+  if (data.introVideoAssetId !== undefined) tpData.introVideoKey = data.introVideoAssetId;
 
   const merged = {
     avatarUrl: (data.avatarUrl ?? existing.avatarUrl) as string | null,
@@ -130,10 +138,93 @@ export async function updateProfile(userId: string, data: ProfileUpdate) {
   };
   tpData.profileCompleteness = computeCompleteness(merged);
 
+  if (data.name !== undefined && data.name.trim() !== existing.name) {
+    tpData.slug = await allocateUniqueTeacherSlug(
+      data.name.trim(),
+      existing.teacherProfile.id,
+    );
+  }
+
   await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: userData }),
     prisma.teacherProfile.update({ where: { userId }, data: tpData }),
   ]);
 
   return getProfile(userId);
+}
+
+export async function getIntroVideoPreview(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { teacherProfile: true },
+  });
+  if (!user?.teacherProfile) throw notFound("Teacher profile missing");
+
+  const playback = await resolveIntroVideoPlayback(
+    {
+      id: user.teacherProfile.id,
+      introVideoUrl: user.teacherProfile.introVideoUrl,
+      introVideoKey: user.teacherProfile.introVideoKey,
+    },
+    userId,
+  );
+
+  return {
+    playbackUrl: playback.hlsUrl ?? playback.videoUrl,
+    posterUrl: playback.posterUrl,
+    status: playback.status,
+    assetId: user.teacherProfile.introVideoKey,
+  };
+}
+
+export async function attachIntroVideo(userId: string, assetId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { teacherProfile: true },
+  });
+  if (!user?.teacherProfile) throw notFound("Teacher profile missing");
+
+  const asset = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
+  if (!asset || asset.kind !== "VIDEO") throw badRequest("Video asset not found");
+  if (asset.ownerUserId && asset.ownerUserId !== userId) {
+    throw badRequest("Not your video asset");
+  }
+
+  if (asset.provider === "STREAM") {
+    await syncVideoStatus(assetId).catch(() => {});
+  }
+  const fresh = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
+  if (!fresh) throw badRequest("Video asset not found");
+
+  const playback = await resolveIntroVideoPlayback(
+    {
+      id: user.teacherProfile.id,
+      introVideoUrl: fresh.playbackHlsUrl,
+      introVideoKey: fresh.id,
+    },
+    userId,
+  );
+
+  const introVideoUrl = playback.hlsUrl ?? playback.videoUrl ?? fresh.playbackHlsUrl;
+
+  await prisma.teacherProfile.update({
+    where: { userId },
+    data: {
+      introVideoKey: fresh.id,
+      introVideoUrl,
+      profileCompleteness: computeCompleteness({
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
+        headline: user.teacherProfile.headline,
+        expertise: user.teacherProfile.expertise,
+        linkedInUrl: user.teacherProfile.linkedInUrl,
+        websiteUrl: user.teacherProfile.websiteUrl,
+        youtubeUrl: user.teacherProfile.youtubeUrl,
+        twitterHandle: user.teacherProfile.twitterHandle,
+        introVideoUrl,
+      }),
+    },
+  });
+
+  return getIntroVideoPreview(userId);
 }

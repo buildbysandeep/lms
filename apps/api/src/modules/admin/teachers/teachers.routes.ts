@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
+import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
 import { buildListResponse, paginate, paginationSchema } from "../../../lib/pagination.js";
 import { logAudit } from "../../../lib/audit.js";
 
@@ -91,7 +92,9 @@ export async function teacherRoutes(app: FastifyInstance) {
       },
     });
     if (!teacher) throw notFound("Teacher not found");
-    return { teacher };
+    const slug =
+      teacher.slug ?? (await ensureTeacherSlug(teacher.id, teacher.user.name));
+    return { teacher: { ...teacher, slug } };
   });
 
   app.patch("/:id/verification", async (request) => {

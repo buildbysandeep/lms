@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { updateProfileAction } from "./actions";
 import { ImagePicker } from "@/components/media/image-picker";
+import { IntroVideoPicker } from "@/components/media/intro-video-picker";
 
 type Initial = {
   name: string;
@@ -18,12 +19,14 @@ type Initial = {
     youtubeUrl: string | null;
     twitterHandle: string | null;
     introVideoUrl: string | null;
+    introVideoAssetId: string | null;
   };
 };
 
 export function ProfileForm({ initial }: { initial: Initial }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [uploadingIntro, setUploadingIntro] = useState(false);
   const [form, setForm] = useState({
     name: initial.name ?? "",
     headline: initial.teacherProfile.headline ?? "",
@@ -35,6 +38,8 @@ export function ProfileForm({ initial }: { initial: Initial }) {
     youtubeUrl: initial.teacherProfile.youtubeUrl ?? "",
     twitterHandle: initial.teacherProfile.twitterHandle ?? "",
     introVideoUrl: initial.teacherProfile.introVideoUrl ?? "",
+    introVideoAssetId: initial.teacherProfile.introVideoAssetId ?? "",
+    introVideoPosterUrl: null as string | null,
   });
 
   function save() {
@@ -51,6 +56,7 @@ export function ProfileForm({ initial }: { initial: Initial }) {
           youtubeUrl: form.youtubeUrl || null,
           twitterHandle: form.twitterHandle || null,
           introVideoUrl: form.introVideoUrl || null,
+          introVideoAssetId: form.introVideoAssetId || null,
         });
         toast.success("Profile updated");
         router.refresh();
@@ -120,14 +126,29 @@ export function ProfileForm({ initial }: { initial: Initial }) {
           <input className="input" value={form.twitterHandle} onChange={(e) => setForm({ ...form, twitterHandle: e.target.value })} />
         </Field>
       </div>
-      <Field label="Intro video URL" hint="A short clip introducing yourself to learners">
-        <input className="input" value={form.introVideoUrl} onChange={(e) => setForm({ ...form, introVideoUrl: e.target.value })} />
+      <Field label="Intro video" hint="A short clip introducing yourself to learners">
+        <IntroVideoPicker
+          value={{
+            url: form.introVideoUrl || null,
+            assetId: form.introVideoAssetId || null,
+            posterUrl: form.introVideoPosterUrl,
+          }}
+          onChange={({ url, assetId, posterUrl }) =>
+            setForm({
+              ...form,
+              introVideoUrl: url ?? "",
+              introVideoAssetId: assetId ?? "",
+              introVideoPosterUrl: posterUrl,
+            })
+          }
+          onUploadingChange={setUploadingIntro}
+        />
       </Field>
 
       <div className="flex items-center justify-end">
         <button
           onClick={save}
-          disabled={pending}
+          disabled={pending || uploadingIntro}
           className="soul-gradient rounded-xl px-5 py-3 text-sm font-bold text-white shadow-lg shadow-primary/20 disabled:opacity-60"
         >
           {pending ? "Saving…" : "Save changes"}

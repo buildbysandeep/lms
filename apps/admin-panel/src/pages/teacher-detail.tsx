@@ -1,10 +1,12 @@
-import { useState } from "react"; import Link from "next/link"; import { useRouter } from "next/router"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   ArrowLeft, CheckCircle2, BookOpen, Wallet, Star, Ban, Pencil, } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Avatar, AvatarFallback, AvatarImage, Tabs, TabsContent, TabsList, TabsTrigger, Skeleton, Input, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@lms/ui";
+import { useState } from "react"; import Link from "next/link"; import { useRouter } from "next/router"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   ArrowLeft, CheckCircle2, BookOpen, Wallet, Star, Ban, Pencil, ExternalLink, } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Avatar, AvatarFallback, AvatarImage, Tabs, TabsContent, TabsList, TabsTrigger, Skeleton, Input, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@lms/ui";
 import { formatCurrency, initials, relativeTime } from "@/lib/utils";
 import { StatusBadge } from "./students";
+import { instructorProfileUrl } from "@/lib/panel-urls";
 
 type TeacherDetail = {
   teacher: {
     id: string;
+    slug: string;
     userId: string;
     sharePercent: number;
     totalEarningsCents: number;
@@ -87,6 +89,13 @@ export function TeacherDetailPage() {
             <Button size="sm" variant="outline" asChild>
               <Link href="/teachers"><ArrowLeft className="h-4 w-4" /> Back</Link>
             </Button>
+            {t.slug ? (
+              <Button size="sm" variant="outline" asChild>
+                <a href={instructorProfileUrl(t.slug)} target="_blank" rel="noreferrer">
+                  <ExternalLink className="h-4 w-4" /> View profile
+                </a>
+              </Button>
+            ) : null}
             {t.verificationStatus !== "VERIFIED" ? (
               <Button
                 size="sm"

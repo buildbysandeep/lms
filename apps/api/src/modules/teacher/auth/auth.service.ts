@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../../../lib/prisma.js";
+import { allocateUniqueTeacherSlug } from "../../../lib/teacher-slug.js";
 import { badRequest, conflict, unauthorized } from "../../../lib/errors.js";
 
 export interface LoginInput {
@@ -32,6 +33,7 @@ export async function applyAsTeacher(input: ApplyInput) {
   if (existing) throw conflict("An account with this email already exists");
 
   const passwordHash = await bcrypt.hash(input.password, 10);
+  const slug = await allocateUniqueTeacherSlug(name);
   const user = await prisma.user.create({
     data: {
       email,
@@ -47,6 +49,7 @@ export async function applyAsTeacher(input: ApplyInput) {
       )}&backgroundColor=004ac6&textColor=ffffff`,
       teacherProfile: {
         create: {
+          slug,
           headline: input.headline?.trim() || "Aspiring instructor",
           expertise: input.expertise?.trim() || null,
           verificationStatus: "PENDING",

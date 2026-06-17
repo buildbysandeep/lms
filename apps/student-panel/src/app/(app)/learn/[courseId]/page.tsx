@@ -28,7 +28,7 @@ type CourseHome = {
     avgRating: number;
     totalReviews: number;
     category: string | null;
-    instructor: { name: string; avatarUrl: string | null };
+    instructor: { id: string; slug: string; name: string; avatarUrl: string | null };
   };
   enrollment: {
     progressPercent: number;
@@ -103,7 +103,10 @@ export default async function CourseHomePage({
               <p className="mt-2 text-on-surface-variant">{data.course.subtitle}</p>
             )}
 
-            <div className="mt-5 flex items-center gap-3">
+            <Link
+              href={`/instructors/${data.course.instructor.slug}`}
+              className="mt-5 flex items-center gap-3 rounded-xl transition hover:bg-surface-container-high/50 -m-1 p-1"
+            >
               <div
                 className="h-10 w-10 rounded-full bg-cover bg-center"
                 style={{
@@ -117,10 +120,10 @@ export default async function CourseHomePage({
                 <p className="flex items-center gap-1 text-xs text-on-surface-variant">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                   {data.course.avgRating.toFixed(1)} · {data.course.totalReviews.toLocaleString()}{" "}
-                  reviews
+                  reviews · View profile
                 </p>
               </div>
-            </div>
+            </Link>
 
             <div className="mt-6">
               <div className="mb-2 flex items-center justify-between text-sm">

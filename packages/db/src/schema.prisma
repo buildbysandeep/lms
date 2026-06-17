@@ -266,6 +266,7 @@ model TeacherProfile {
   id                  String             @id @default(cuid())
   userId              String             @unique
   user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug                String?            @unique
   headline            String?
   expertise           String?
   verificationStatus  VerificationStatus @default(PENDING)

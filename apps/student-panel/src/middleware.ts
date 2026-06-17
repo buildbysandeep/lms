@@ -10,6 +10,7 @@ const PUBLIC_PATHS = [
   "/home",
   "/catalog",
   "/courses",
+  "/instructors",
   "/help",
 ];
 

@@ -1,5 +1,6 @@
 import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
+import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
 import { requireEnrollment } from "../shared/enrollment-access.service.js";
 
 export async function getCourseHome(studentId: string, courseId: string) {
@@ -95,6 +96,10 @@ export async function getCourseHome(studentId: string, courseId: string) {
       totalReviews: course.totalReviews,
       category: course.category?.name ?? null,
       instructor: {
+        id: course.instructor.id,
+        slug:
+          course.instructor.slug ??
+          (await ensureTeacherSlug(course.instructor.id, course.instructor.user.name)),
         name: course.instructor.user.name,
         avatarUrl: course.instructor.user.avatarUrl,
       },

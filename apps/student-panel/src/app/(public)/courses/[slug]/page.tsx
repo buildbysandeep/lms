@@ -18,6 +18,7 @@ import { WishlistButton } from "./wishlist-button";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { notFound } from "next/navigation";
 import { PublicCurriculum } from "./public-curriculum";
+import { ChevronRight } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ type CourseDetail = {
   category: { name: string; slug: string } | null;
   instructor: {
     id: string;
+    slug: string;
     name: string;
     avatarUrl: string | null;
     bio: string | null;
@@ -176,7 +178,10 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
               </span>
             </div>
 
-            <div className="mt-6 flex items-center gap-3">
+            <Link
+              href={`/instructors/${c.instructor.slug}`}
+              className="mt-6 flex items-center gap-3 rounded-xl transition hover:bg-surface-container-low/80 -m-2 p-2"
+            >
               <div
                 className="h-10 w-10 rounded-full bg-cover bg-center"
                 style={{
@@ -186,12 +191,12 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
                 }}
               />
               <div>
-                <p className="text-sm font-bold">{c.instructor.name}</p>
+                <p className="text-sm font-bold group-hover:text-primary">{c.instructor.name}</p>
                 <p className="text-xs text-on-surface-variant">
-                  {c.instructor.headline ?? "Instructor"}
+                  {c.instructor.headline ?? "Instructor"} · View profile
                 </p>
               </div>
-            </div>
+            </Link>
           </div>
 
           <aside className="surface-card overflow-hidden sticky top-20 self-start">
@@ -278,29 +283,38 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
 
           <section>
             <h2 className="mb-4 font-headline text-2xl font-extrabold">Instructor</h2>
-            <div className="surface-card flex gap-4 p-6">
+            <Link
+              href={`/instructors/${c.instructor.slug}`}
+              className="surface-card group flex gap-5 p-6 transition hover:border-primary/30 hover:shadow-md"
+            >
               <div
-                className="h-20 w-20 shrink-0 rounded-2xl bg-cover bg-center"
+                className="h-24 w-24 shrink-0 rounded-2xl bg-cover bg-center ring-2 ring-outline-variant/20 transition group-hover:ring-primary/30"
                 style={{
                   backgroundImage: c.instructor.avatarUrl
                     ? `url(${c.instructor.avatarUrl})`
                     : `url(https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(c.instructor.name)}&backgroundColor=004ac6&textColor=ffffff)`,
                 }}
               />
-              <div>
-                <p className="font-headline text-lg font-extrabold">{c.instructor.name}</p>
-                <p className="text-sm text-on-surface-variant">{c.instructor.headline}</p>
-                <div className="mt-1 flex items-center gap-3 text-xs font-bold">
-                  <span className="flex items-center gap-1">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-400" />{" "}
-                    {c.instructor.rating.toFixed(1)} instructor rating
-                  </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-headline text-xl font-extrabold text-on-surface group-hover:text-primary">
+                  {c.instructor.name}
+                </p>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  {c.instructor.headline ?? "Course instructor"}
+                </p>
+                <div className="mt-2 flex items-center gap-1 text-sm font-bold">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  {c.instructor.rating.toFixed(1)} instructor rating
                 </div>
                 {c.instructor.bio && (
-                  <p className="mt-3 text-sm text-on-surface-variant">{c.instructor.bio}</p>
+                  <p className="mt-3 line-clamp-2 text-sm text-on-surface-variant">{c.instructor.bio}</p>
                 )}
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-primary">
+                  View full profile
+                  <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                </span>
               </div>
-            </div>
+            </Link>
           </section>
 
           {c.reviews.length > 0 && (

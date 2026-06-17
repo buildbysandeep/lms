@@ -378,7 +378,7 @@ export function VideoUploader({
   );
 }
 
-function VideoPreview({
+export function VideoPreview({
   src,
   poster,
   className = "",

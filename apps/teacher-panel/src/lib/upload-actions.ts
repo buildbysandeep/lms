@@ -133,3 +133,22 @@ export async function attachLessonVideoAction(
 ): Promise<AttachedLessonVideo> {
   return apiPost<AttachedLessonVideo>(`/api/teacher/lessons/${lessonId}/video`, { assetId });
 }
+
+// ---------------------------------------------------------------------------
+// Teacher profile intro video
+// ---------------------------------------------------------------------------
+
+export type IntroVideoPreview = {
+  playbackUrl: string | null;
+  posterUrl: string | null;
+  status: string | null;
+  assetId: string | null;
+};
+
+export async function getIntroVideoPreviewAction(): Promise<IntroVideoPreview> {
+  return apiGet<IntroVideoPreview>("/api/teacher/profile/intro-video/preview");
+}
+
+export async function attachIntroVideoAction(assetId: string): Promise<IntroVideoPreview> {
+  return apiPost<IntroVideoPreview>("/api/teacher/profile/intro-video", { assetId });
+}

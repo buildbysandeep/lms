@@ -10,6 +10,7 @@ import {
   Video as YoutubeIcon,
 } from "lucide-react";
 import { ProfileForm } from "./profile-form";
+import { ProfileIntroPreview } from "@/components/media/profile-intro-preview";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ type Profile = {
     youtubeUrl: string | null;
     twitterHandle: string | null;
     introVideoUrl: string | null;
+    introVideoAssetId: string | null;
     profileCompleteness: number;
     joinedAt: string;
   };
@@ -142,6 +144,12 @@ export default async function ProfilePage() {
             <p className="mt-3 whitespace-pre-wrap text-sm text-on-surface">{p.bio}</p>
           </div>
         )}
+
+        <ProfileIntroPreview
+          hasVideo={Boolean(
+            p.teacherProfile.introVideoUrl || p.teacherProfile.introVideoAssetId,
+          )}
+        />
       </aside>
 
       <ProfileForm initial={p} />

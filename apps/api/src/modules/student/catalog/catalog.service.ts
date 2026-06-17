@@ -5,7 +5,29 @@ import { env } from "../../../env.js";
 import { enrollFreeOrDevCourse } from "../../../lib/commerce.js";
 import { getActiveGateway } from "../../payments/gateway.registry.js";
 import { resolveLessonVideoPlayback } from "../../../lib/lesson-video-playback.js";
+import { resolveIntroVideoPlayback } from "../../../lib/intro-video-playback.js";
+import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
 import { parseAssignmentBody } from "../../../lib/lesson-resources.js";
+
+async function publicInstructorRef(instructor: {
+  id: string;
+  slug: string | null;
+  user: { name: string; avatarUrl: string | null };
+  headline?: string | null;
+  rating?: number;
+  bio?: string | null;
+}) {
+  const slug = instructor.slug ?? (await ensureTeacherSlug(instructor.id, instructor.user.name));
+  return {
+    id: instructor.id,
+    slug,
+    name: instructor.user.name,
+    avatarUrl: instructor.user.avatarUrl,
+    ...(instructor.headline !== undefined ? { headline: instructor.headline } : {}),
+    ...(instructor.rating !== undefined ? { rating: instructor.rating } : {}),
+    ...(instructor.bio !== undefined ? { bio: instructor.bio } : {}),
+  };
+}
 
 /**
  * Resolve playable video URLs for a FREE-PREVIEW lesson on the public course
@@ -122,28 +144,27 @@ export async function listCourses(filters: CatalogFilters, studentId?: string) {
   }
 
   return {
-    items: courses.map((c) => ({
-      id: c.id,
-      slug: c.slug,
-      title: c.title,
-      subtitle: c.subtitle,
-      thumbnailUrl: c.thumbnailUrl,
-      priceCents: c.priceCents,
-      level: c.level,
-      totalHours: c.totalHours,
-      totalStudents: c.totalStudents,
-      avgRating: c.avgRating,
-      totalReviews: c.totalReviews,
-      isFeatured: c.isFeatured,
-      isBestseller: c.isBestseller,
-      category: c.category ? { name: c.category.name, slug: c.category.slug } : null,
-      instructor: {
-        name: c.instructor.user.name,
-        avatarUrl: c.instructor.user.avatarUrl,
-      },
-      inWishlist: wishlistSet.has(c.id),
-      isEnrolled: enrolledSet.has(c.id),
-    })),
+    items: await Promise.all(
+      courses.map(async (c) => ({
+        id: c.id,
+        slug: c.slug,
+        title: c.title,
+        subtitle: c.subtitle,
+        thumbnailUrl: c.thumbnailUrl,
+        priceCents: c.priceCents,
+        level: c.level,
+        totalHours: c.totalHours,
+        totalStudents: c.totalStudents,
+        avgRating: c.avgRating,
+        totalReviews: c.totalReviews,
+        isFeatured: c.isFeatured,
+        isBestseller: c.isBestseller,
+        category: c.category ? { name: c.category.name, slug: c.category.slug } : null,
+        instructor: await publicInstructorRef(c.instructor),
+        inWishlist: wishlistSet.has(c.id),
+        isEnrolled: enrolledSet.has(c.id),
+      })),
+    ),
     page,
     pageSize,
     total,
@@ -237,6 +258,15 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
     // Hide modules that have no published lessons from the public page.
     .filter((m) => m.lessons.length > 0);
 
+  const introPlayback = await resolveIntroVideoPlayback(
+    {
+      id: course.instructor.id,
+      introVideoUrl: course.instructor.introVideoUrl,
+      introVideoKey: course.instructor.introVideoKey,
+    },
+    "preview",
+  );
+
   return {
     id: course.id,
     slug: course.slug,
@@ -257,12 +287,17 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
     publishedAt: course.publishedAt,
     category: course.category ? { name: course.category.name, slug: course.category.slug } : null,
     instructor: {
-      id: course.instructor.id,
-      name: course.instructor.user.name,
-      avatarUrl: course.instructor.user.avatarUrl,
-      bio: course.instructor.user.bio,
-      headline: course.instructor.headline,
-      rating: course.instructor.rating,
+      ...(await publicInstructorRef({
+        id: course.instructor.id,
+        slug: course.instructor.slug,
+        user: course.instructor.user,
+        headline: course.instructor.headline,
+        rating: course.instructor.rating,
+        bio: course.instructor.user.bio,
+      })),
+      introVideoHlsUrl: introPlayback.hlsUrl,
+      introVideoUrl: introPlayback.videoUrl,
+      introVideoPosterUrl: introPlayback.posterUrl,
     },
     curriculum,
     reviews: course.reviews.map((r) => ({

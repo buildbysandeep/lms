@@ -14,6 +14,7 @@ const updateSchema = z.object({
   youtubeUrl: z.string().url().nullable().optional(),
   twitterHandle: z.string().max(50).nullable().optional(),
   introVideoUrl: z.string().url().nullable().optional(),
+  introVideoAssetId: z.string().nullable().optional(),
 });
 
 export async function getProfile(request: FastifyRequest) {
@@ -32,4 +33,13 @@ export async function updateProfile(request: FastifyRequest) {
     targetId: updated.teacherProfile.id,
   });
   return updated;
+}
+
+export async function getIntroVideoPreview(request: FastifyRequest) {
+  return service.getIntroVideoPreview(request.currentUser!.id);
+}
+
+export async function attachIntroVideo(request: FastifyRequest) {
+  const body = z.object({ assetId: z.string() }).parse(request.body);
+  return service.attachIntroVideo(request.currentUser!.id, body.assetId);
 }

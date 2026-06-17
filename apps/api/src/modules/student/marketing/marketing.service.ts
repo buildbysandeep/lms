@@ -1,4 +1,5 @@
 import { prisma } from "../../../lib/prisma.js";
+import { ensureTeacherSlug } from "../../../lib/teacher-slug.js";
 
 export async function getMarketingHome() {
   const [courseCount, studentCount, categories, featured, testimonials, instructors] = await Promise.all([
@@ -77,13 +78,16 @@ export async function getMarketingHome() {
       studentName: r.student.user.name,
       studentAvatar: r.student.user.avatarUrl,
     })),
-    instructors: instructors.map((t) => ({
-      id: t.id,
-      name: t.user.name,
-      avatarUrl: t.user.avatarUrl,
-      headline: t.headline,
-      courseCount: t._count.courses,
-      rating: t.rating,
-    })),
+    instructors: await Promise.all(
+      instructors.map(async (t) => ({
+        id: t.id,
+        slug: t.slug ?? (await ensureTeacherSlug(t.id, t.user.name)),
+        name: t.user.name,
+        avatarUrl: t.user.avatarUrl,
+        headline: t.headline,
+        courseCount: t._count.courses,
+        rating: t.rating,
+      })),
+    ),
   };
 }
