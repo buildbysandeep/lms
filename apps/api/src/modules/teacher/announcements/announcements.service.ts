@@ -12,7 +12,7 @@ async function ensureAnnouncementOwnership(id: string, teacherProfileId: string)
   return ann;
 }
 
-export async function listAnnouncements(courseId: string, teacherProfileId: string) {
+export async function listAnnouncements(courseId: string, teacherProfileId: string | null) {
   await assertCourseOwnership(courseId, teacherProfileId);
   const [items, sent, scheduled, draftCount, avgOpenRate, activeLearners] = await Promise.all([
     prisma.courseAnnouncement.findMany({

@@ -14,6 +14,8 @@ import { settingsRoutes } from "./settings/settings.routes.js";
 import { roleRoutes } from "./roles/roles.routes.js";
 import { adminSearchRoutes } from "./search/search.routes.js";
 import { adminCurriculumRoutes } from "./curriculum/curriculum.routes.js";
+import { adminReviewsRoutes } from "./reviews/reviews.routes.js";
+import { adminCourseInsightsRoutes } from "./course-insights/course-insights.routes.js";
 
 export async function registerAdminModules(app: FastifyInstance) {
   await app.register(authRoutes, { prefix: "/api/auth" });
@@ -24,6 +26,8 @@ export async function registerAdminModules(app: FastifyInstance) {
   await app.register(courseRoutes, { prefix: "/api/admin/courses" });
   // Admin curriculum editing (reuses teacher service with admin override).
   await app.register(adminCurriculumRoutes, { prefix: "/api/admin" });
+  await app.register(adminReviewsRoutes, { prefix: "/api/admin" });
+  await app.register(adminCourseInsightsRoutes, { prefix: "/api/admin" });
   await app.register(approvalRoutes, { prefix: "/api/admin/approvals" });
   await app.register(categoryRoutes, { prefix: "/api/admin/categories" });
   await app.register(payoutRoutes, { prefix: "/api/admin/payouts" });

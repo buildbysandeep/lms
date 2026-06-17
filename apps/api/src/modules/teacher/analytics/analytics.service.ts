@@ -4,7 +4,7 @@ import { assertCourseOwnership } from "../shared/course-access.service.js";
 
 export async function getCourseAnalytics(
   courseId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   range: "30d" | "6m" = "30d",
 ) {
   await assertCourseOwnership(courseId, teacherProfileId);

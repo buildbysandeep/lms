@@ -1,37 +1,42 @@
 import { prisma } from "../../../lib/prisma.js";
 import { badRequest, notFound } from "../../../lib/errors.js";
 import { requireEnrollment } from "../shared/enrollment-access.service.js";
+import { syncCourseReviewStats } from "../../../lib/review-stats.js";
+
+async function requireCompletedEnrollment(studentId: string, courseId: string) {
+  const enrollment = await requireEnrollment(studentId, courseId);
+  if (enrollment.status !== "COMPLETED") {
+    throw badRequest("You can leave a review after completing the course");
+  }
+  return enrollment;
+}
 
 export async function upsert(
   studentId: string,
   input: { courseId: string; rating: number; comment?: string },
 ) {
   if (input.rating < 1 || input.rating > 5) throw badRequest("Rating must be 1-5");
-  await requireEnrollment(studentId, input.courseId);
+  await requireCompletedEnrollment(studentId, input.courseId);
 
   const review = await prisma.review.upsert({
     where: { courseId_studentId: { courseId: input.courseId, studentId } },
-    update: { rating: input.rating, comment: input.comment ?? null },
+    update: {
+      rating: input.rating,
+      comment: input.comment ?? null,
+      status: "PENDING",
+      moderatedAt: null,
+      moderatedById: null,
+    },
     create: {
       studentId,
       courseId: input.courseId,
       rating: input.rating,
       comment: input.comment ?? null,
+      status: "PENDING",
     },
   });
 
-  const agg = await prisma.review.aggregate({
-    where: { courseId: input.courseId },
-    _avg: { rating: true },
-    _count: { _all: true },
-  });
-  await prisma.course.update({
-    where: { id: input.courseId },
-    data: {
-      avgRating: agg._avg.rating ?? 0,
-      totalReviews: agg._count._all,
-    },
-  });
+  await syncCourseReviewStats(input.courseId);
 
   return review;
 }
@@ -39,6 +44,15 @@ export async function upsert(
 export async function getMyReview(studentId: string, courseId: string) {
   const review = await prisma.review.findUnique({
     where: { courseId_studentId: { courseId, studentId } },
+    select: {
+      id: true,
+      rating: true,
+      comment: true,
+      status: true,
+      teacherResponse: true,
+      respondedAt: true,
+      createdAt: true,
+    },
   });
   return { review };
 }
@@ -50,16 +64,5 @@ export async function remove(studentId: string, courseId: string) {
   if (!review) throw notFound("Review not found");
   await prisma.review.delete({ where: { id: review.id } });
 
-  const agg = await prisma.review.aggregate({
-    where: { courseId },
-    _avg: { rating: true },
-    _count: { _all: true },
-  });
-  await prisma.course.update({
-    where: { id: courseId },
-    data: {
-      avgRating: agg._avg.rating ?? 0,
-      totalReviews: agg._count._all,
-    },
-  });
+  await syncCourseReviewStats(courseId);
 }

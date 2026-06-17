@@ -20,6 +20,7 @@ export async function getCourseHome(studentId: string, courseId: string) {
         take: 5,
       },
       reviews: {
+        where: { status: "APPROVED" },
         orderBy: { createdAt: "desc" },
         take: 3,
         include: { student: { include: { user: { select: { name: true, avatarUrl: true } } } } },
@@ -50,6 +51,22 @@ export async function getCourseHome(studentId: string, courseId: string) {
         })
       : [];
   const readByAnnouncement = new Map(readRows.map((r) => [r.announcementId, r.readAt]));
+
+  const myReview =
+    enrollment.status === "COMPLETED"
+      ? await prisma.review.findUnique({
+          where: { courseId_studentId: { courseId, studentId } },
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            status: true,
+            teacherResponse: true,
+            respondedAt: true,
+            createdAt: true,
+          },
+        })
+      : null;
 
   // Find next lesson to resume
   let resumeLesson: { id: string; title: string; moduleTitle: string } | null = null;
@@ -122,11 +139,14 @@ export async function getCourseHome(studentId: string, courseId: string) {
       id: r.id,
       rating: r.rating,
       comment: r.comment,
+      teacherResponse: r.teacherResponse,
+      respondedAt: r.respondedAt,
       createdAt: r.createdAt,
       studentName: r.student.user.name,
       studentAvatar: r.student.user.avatarUrl,
     })),
     resumeLesson,
     qnaCount: threadCount,
+    myReview,
   };
 }

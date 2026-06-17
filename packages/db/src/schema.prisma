@@ -128,6 +128,12 @@ enum QnAStatus {
   LOCKED
 }
 
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum CourseEditorStep {
   BASICS
   CURRICULUM
@@ -188,6 +194,7 @@ model User {
   auditLogs        AuditLog[]      @relation("AuditActor")
   authoredNotes    AdminNote[]     @relation("NoteAuthor")
   authoredAnnouncements Announcement[] @relation("AnnouncementAuthor")
+  moderatedReviews Review[]        @relation("ReviewModerator")
 
   @@index([kind])
   @@index([status])
@@ -518,22 +525,27 @@ model CourseFlag {
 }
 
 model Review {
-  id              String   @id @default(cuid())
+  id              String       @id @default(cuid())
   courseId        String
   studentId       String
   rating          Int
   comment         String?
+  status          ReviewStatus @default(PENDING)
+  moderatedAt     DateTime?
+  moderatedById   String?
   teacherResponse String?
   respondedAt     DateTime?
-  helpfulCount    Int      @default(0)
-  reportedCount   Int      @default(0)
-  createdAt       DateTime @default(now())
+  helpfulCount    Int          @default(0)
+  reportedCount   Int          @default(0)
+  createdAt       DateTime     @default(now())
 
-  course  Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  moderatedBy User?          @relation("ReviewModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
 
   @@unique([courseId, studentId])
   @@index([courseId])
+  @@index([courseId, status])
 }
 
 // ---------------------------------------------------------------

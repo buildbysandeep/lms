@@ -11,6 +11,7 @@ type Review = {
   id: string;
   rating: number;
   comment: string | null;
+  status?: "PENDING" | "APPROVED" | "REJECTED";
   teacherResponse: string | null;
   respondedAt: string | null;
   helpfulCount: number;
@@ -96,6 +97,11 @@ export function ReviewItem({ r, courseId }: { r: Review; courseId: string }) {
             <span className="text-xs text-on-surface-variant">
               {relativeTime(r.createdAt)}
             </span>
+            {r.status && r.status !== "APPROVED" && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-900">
+                {r.status === "PENDING" ? "Awaiting admin approval" : "Not published"}
+              </span>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1 text-xs text-on-surface-variant">

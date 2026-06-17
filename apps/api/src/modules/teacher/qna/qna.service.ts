@@ -1,6 +1,7 @@
 import { prisma } from "../../../lib/prisma.js";
 import { filterReplyMessages, isSeedDuplicateMessage } from "../../../lib/qna-messages.js";
 import { forbidden, notFound } from "../../../lib/errors.js";
+import { assertCourseOwnership } from "../shared/course-access.service.js";
 
 async function assertThreadOwnership(threadId: string, teacherProfileId: string) {
   const thread = await prisma.qnAThread.findUnique({
@@ -74,6 +75,64 @@ export async function listThreads(
       lastActivityAt: t.lastActivityAt,
       createdAt: t.createdAt,
     };
+    }),
+    stats: { unanswered, answered, total: unanswered + answered },
+  };
+}
+
+export async function listCourseThreads(
+  courseId: string,
+  teacherProfileId: string | null,
+  filter: { status?: "OPEN" | "ANSWERED" | "LOCKED" },
+) {
+  await assertCourseOwnership(courseId, teacherProfileId);
+
+  const where: Record<string, unknown> = { courseId };
+  if (filter.status) where.status = filter.status;
+
+  const threads = await prisma.qnAThread.findMany({
+    where,
+    orderBy: { lastActivityAt: "desc" },
+    include: {
+      course: { select: { id: true, title: true } },
+      _count: { select: { messages: true } },
+      messages: {
+        take: 1,
+        orderBy: { createdAt: "asc" },
+        select: { authorId: true, body: true },
+      },
+    },
+  });
+
+  const authorIds = threads.map((t) => t.authorId);
+  const authors = await prisma.user.findMany({
+    where: { id: { in: authorIds } },
+    select: { id: true, name: true, avatarUrl: true },
+  });
+  const authorMap = new Map(authors.map((a) => [a.id, a]));
+
+  const [unanswered, answered] = await Promise.all([
+    prisma.qnAThread.count({ where: { courseId, status: "OPEN" } }),
+    prisma.qnAThread.count({ where: { courseId, status: "ANSWERED" } }),
+  ]);
+
+  return {
+    items: threads.map((t) => {
+      const first = t.messages[0];
+      const seed = first ? isSeedDuplicateMessage(t, first) : false;
+      const replyCount = Math.max(0, t._count.messages - (seed ? 1 : 0));
+      return {
+        id: t.id,
+        title: t.title,
+        preview: t.body,
+        status: t.status,
+        replyCount,
+        course: t.course,
+        moduleHint: t.moduleHint,
+        author: authorMap.get(t.authorId) ?? null,
+        lastActivityAt: t.lastActivityAt,
+        createdAt: t.createdAt,
+      };
     }),
     stats: { unanswered, answered, total: unanswered + answered },
   };

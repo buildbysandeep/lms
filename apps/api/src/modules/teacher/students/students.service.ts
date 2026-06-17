@@ -22,7 +22,7 @@ export interface StudentsFilter {
 
 export async function listStudents(
   courseId: string,
-  teacherProfileId: string,
+  teacherProfileId: string | null,
   filter: StudentsFilter,
 ) {
   await assertCourseOwnership(courseId, teacherProfileId);
@@ -85,7 +85,7 @@ export async function listStudents(
   return { items, total, page, pageSize };
 }
 
-export async function courseStudentStats(courseId: string, teacherProfileId: string) {
+export async function courseStudentStats(courseId: string, teacherProfileId: string | null) {
   await assertCourseOwnership(courseId, teacherProfileId);
 
   const enrollments = await prisma.enrollment.findMany({

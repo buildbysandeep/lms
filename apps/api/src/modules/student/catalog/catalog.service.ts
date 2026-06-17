@@ -162,6 +162,7 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
         include: { lessons: { orderBy: { order: "asc" } } },
       },
       reviews: {
+        where: { status: "APPROVED" },
         orderBy: { createdAt: "desc" },
         take: 6,
         include: { student: { include: { user: { select: { name: true, avatarUrl: true } } } } },
@@ -268,6 +269,8 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
       id: r.id,
       rating: r.rating,
       comment: r.comment,
+      teacherResponse: r.teacherResponse,
+      respondedAt: r.respondedAt,
       createdAt: r.createdAt,
       studentName: r.student.user.name,
       studentAvatar: r.student.user.avatarUrl,

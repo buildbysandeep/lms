@@ -17,6 +17,7 @@ type Response = {
     id: string;
     rating: number;
     comment: string | null;
+    status: "PENDING" | "APPROVED" | "REJECTED";
     teacherResponse: string | null;
     respondedAt: string | null;
     helpfulCount: number;

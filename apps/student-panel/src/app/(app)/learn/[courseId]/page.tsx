@@ -11,6 +11,7 @@ import { apiGet } from "@/lib/api";
 import { formatDate, formatMinutes } from "@/lib/format";
 import { EnrolledCurriculum } from "@/components/curriculum/enrolled-curriculum";
 import { CourseAnnouncements } from "@/components/announcements/course-announcements";
+import { CourseReviewForm } from "@/components/course/course-review-form";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,15 @@ type CourseHome = {
   }>;
   resumeLesson: { id: string; title: string; moduleTitle: string } | null;
   qnaCount: number;
+  myReview: {
+    id: string;
+    rating: number;
+    comment: string | null;
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    teacherResponse: string | null;
+    respondedAt: string | null;
+    createdAt: string;
+  } | null;
 };
 
 export default async function CourseHomePage({
@@ -170,6 +180,14 @@ export default async function CourseHomePage({
           />
         </div>
       </div>
+
+      {data.enrollment.status === "COMPLETED" && (
+        <CourseReviewForm
+          courseId={courseId}
+          courseTitle={data.course.title}
+          initialReview={data.myReview}
+        />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <section>

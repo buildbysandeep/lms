@@ -840,6 +840,7 @@ async function seedTeacherContent() {
         update: {
           rating: r.rating,
           comment: r.comment,
+          status: "APPROVED",
           teacherResponse: r.teacherResponse ?? null,
           respondedAt: r.respondedAt ?? null,
           helpfulCount: r.helpfulCount,
@@ -849,6 +850,7 @@ async function seedTeacherContent() {
           studentId: r.studentId,
           rating: r.rating,
           comment: r.comment,
+          status: "APPROVED",
           teacherResponse: r.teacherResponse ?? null,
           respondedAt: r.respondedAt ?? null,
           helpfulCount: r.helpfulCount,

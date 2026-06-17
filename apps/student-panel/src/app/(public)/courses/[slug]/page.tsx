@@ -69,6 +69,8 @@ type CourseDetail = {
     id: string;
     rating: number;
     comment: string | null;
+    teacherResponse: string | null;
+    respondedAt: string | null;
     createdAt: string;
     studentName: string;
     studentAvatar: string | null;
@@ -328,6 +330,14 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
                     </div>
                     {r.comment && (
                       <p className="text-sm text-on-surface-variant">{r.comment}</p>
+                    )}
+                    {r.teacherResponse && (
+                      <div className="mt-3 rounded-lg border-l-4 border-l-primary bg-primary/5 p-3">
+                        <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                          Instructor response
+                        </p>
+                        <p className="mt-1 text-sm text-on-surface">{r.teacherResponse}</p>
+                      </div>
                     )}
                   </div>
                 ))}

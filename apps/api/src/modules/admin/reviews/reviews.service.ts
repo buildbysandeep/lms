@@ -1,0 +1,91 @@
+import type { ReviewStatus } from "@prisma/client";
+import { prisma } from "../../../lib/prisma.js";
+import { notFound } from "../../../lib/errors.js";
+import { syncCourseReviewStats } from "../../../lib/review-stats.js";
+
+export async function listCourseReviews(
+  courseId: string,
+  filter: { status?: ReviewStatus | "all"; sortBy?: "newest" | "oldest" },
+) {
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { id: true, title: true, subtitle: true, avgRating: true, totalReviews: true },
+  });
+  if (!course) throw notFound("Course not found");
+
+  const where: { courseId: string; status?: ReviewStatus } = { courseId };
+  if (filter.status && filter.status !== "all") where.status = filter.status;
+
+  const [items, all, pendingCount] = await Promise.all([
+    prisma.review.findMany({
+      where,
+      orderBy: { createdAt: filter.sortBy === "oldest" ? "asc" : "desc" },
+      take: 50,
+      include: {
+        student: { include: { user: { select: { name: true, avatarUrl: true, email: true } } } },
+      },
+    }),
+    prisma.review.findMany({
+      where: { courseId },
+      select: { rating: true, status: true },
+    }),
+    prisma.review.count({ where: { courseId, status: "PENDING" } }),
+  ]);
+
+  const approved = all.filter((r) => r.status === "APPROVED");
+  const histogram: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let sum = 0;
+  for (const r of approved) {
+    histogram[r.rating as 1 | 2 | 3 | 4 | 5] = (histogram[r.rating as 1 | 2 | 3 | 4 | 5] ?? 0) + 1;
+    sum += r.rating;
+  }
+  const avg = approved.length ? +(sum / approved.length).toFixed(2) : 0;
+
+  return {
+    course,
+    summary: {
+      average: avg,
+      total: approved.length,
+      pending: pendingCount,
+      rejected: all.filter((r) => r.status === "REJECTED").length,
+      histogram,
+    },
+    items: items.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      status: r.status,
+      moderatedAt: r.moderatedAt,
+      teacherResponse: r.teacherResponse,
+      respondedAt: r.respondedAt,
+      helpfulCount: r.helpfulCount,
+      createdAt: r.createdAt,
+      student: {
+        id: r.studentId,
+        name: r.student.user.name,
+        email: r.student.user.email,
+        avatarUrl: r.student.user.avatarUrl,
+      },
+    })),
+  };
+}
+
+export async function moderateReview(
+  reviewId: string,
+  adminUserId: string,
+  status: "APPROVED" | "REJECTED",
+) {
+  const review = await prisma.review.findUnique({ where: { id: reviewId } });
+  if (!review) throw notFound("Review not found");
+
+  const updated = await prisma.review.update({
+    where: { id: reviewId },
+    data: {
+      status,
+      moderatedAt: new Date(),
+      moderatedById: adminUserId,
+    },
+  });
+  await syncCourseReviewStats(review.courseId);
+  return updated;
+}

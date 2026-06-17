@@ -40,17 +40,18 @@ export async function listReviews(
     }),
     prisma.review.findMany({
       where: { courseId },
-      select: { rating: true },
+      select: { rating: true, status: true },
     }),
   ]);
 
+  const approved = all.filter((r) => r.status === "APPROVED");
   const histogram: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   let sum = 0;
-  for (const r of all) {
+  for (const r of approved) {
     histogram[r.rating as 1 | 2 | 3 | 4 | 5] = (histogram[r.rating as 1 | 2 | 3 | 4 | 5] ?? 0) + 1;
     sum += r.rating;
   }
-  const avg = all.length ? +(sum / all.length).toFixed(2) : 0;
+  const avg = approved.length ? +(sum / approved.length).toFixed(2) : 0;
 
   const enrollments = await prisma.enrollment.findMany({
     where: { courseId, studentId: { in: items.map((r) => r.studentId) } },
@@ -62,7 +63,8 @@ export async function listReviews(
     course,
     summary: {
       average: avg,
-      total: all.length,
+      total: approved.length,
+      pending: all.filter((r) => r.status === "PENDING").length,
       histogram,
       sentiment: ["Architectural Clarity", "Supportive", "Deep Dive", "Well-paced"],
       topPercent: avg >= 4.8 ? 5 : avg >= 4.5 ? 10 : null,
@@ -71,6 +73,7 @@ export async function listReviews(
       id: r.id,
       rating: r.rating,
       comment: r.comment,
+      status: r.status,
       teacherResponse: r.teacherResponse,
       respondedAt: r.respondedAt,
       helpfulCount: r.helpfulCount,
