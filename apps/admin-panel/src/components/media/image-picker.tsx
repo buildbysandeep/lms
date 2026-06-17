@@ -87,7 +87,11 @@ export function ImagePicker({
           <img src={value} alt={label} className="h-full w-full object-cover" />
           <button
             type="button"
-            onClick={() => onChange(null)}
+            onClick={(e) => {
+              if (e.detail === 0) return;
+              onChange(null);
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
             className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
             aria-label="Remove image"
           >

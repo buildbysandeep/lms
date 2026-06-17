@@ -81,12 +81,19 @@ export function ImagePicker({
     <div className="space-y-3">
       {/* Preview */}
       {value ? (
-        <div className={`relative w-full overflow-hidden rounded-xl border border-outline-variant/40 ${aspect}`}>
+        <div
+          className={`relative w-full max-w-sm overflow-hidden rounded-xl border border-outline-variant/40 ${aspect}`}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={value} alt={label} className="h-full w-full object-cover" />
           <button
             type="button"
-            onClick={() => onChange(null)}
+            onClick={(e) => {
+              // Ignore synthetic clicks from an ancestor <label> (e.g. clicking field hint).
+              if (e.detail === 0) return;
+              onChange(null);
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
             className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
             aria-label="Remove image"
           >
@@ -94,7 +101,9 @@ export function ImagePicker({
           </button>
         </div>
       ) : (
-        <div className={`flex w-full items-center justify-center rounded-xl border border-dashed border-outline-variant/50 bg-surface-container-lowest ${aspect}`}>
+        <div
+          className={`flex w-full max-w-sm items-center justify-center rounded-xl border border-dashed border-outline-variant/50 bg-surface-container-lowest ${aspect}`}
+        >
           <ImagePlus className="h-8 w-8 text-on-surface-variant/50" />
         </div>
       )}
@@ -126,7 +135,7 @@ export function ImagePicker({
           type="button"
           disabled={busy}
           onClick={() => inputRef.current?.click()}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-outline-variant/60 px-3 py-2.5 text-sm font-semibold text-on-surface-variant transition hover:border-primary/60 hover:bg-primary/5 disabled:opacity-60"
+          className="flex w-full max-w-sm items-center justify-center gap-2 rounded-lg border border-dashed border-outline-variant/60 px-3 py-2.5 text-sm font-semibold text-on-surface-variant transition hover:border-primary/60 hover:bg-primary/5 disabled:opacity-60"
         >
           {busy ? (
             <>
@@ -139,7 +148,7 @@ export function ImagePicker({
           )}
         </button>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex max-w-sm gap-2">
           <input
             type="url"
             value={urlDraft}

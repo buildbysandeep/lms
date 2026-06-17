@@ -160,13 +160,13 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block space-y-2">
+    <div className="block space-y-2">
       <span className="text-sm font-semibold text-on-surface-variant">
         {label}
         {required && <span className="ml-1 text-error">*</span>}
       </span>
       {children}
       {hint && <span className="block text-xs text-on-surface-variant">{hint}</span>}
-    </label>
+    </div>
   );
 }

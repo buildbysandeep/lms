@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Save } from "lucide-react";
@@ -68,20 +68,24 @@ export function CourseDetailsContent() {
     categoryId: "",
     priceInr: "0",
   });
+  const hydratedCourseId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (data?.course) {
-      const c = data.course;
-      setForm({
-        title: c.title,
-        subtitle: c.subtitle ?? "",
-        tagLine: c.tagLine ?? "",
-        description: c.description ?? "",
-        thumbnailUrl: c.thumbnailUrl ?? "",
-        categoryId: c.categoryId ?? "",
-        priceInr: String(Math.round(c.priceCents / 100)),
-      });
-    }
+    if (!data?.course) return;
+    const c = data.course;
+    // Only hydrate from the server when opening a course — not on background refetches,
+    // which would wipe an uploaded thumbnail the user hasn't saved yet.
+    if (hydratedCourseId.current === c.id) return;
+    hydratedCourseId.current = c.id;
+    setForm({
+      title: c.title,
+      subtitle: c.subtitle ?? "",
+      tagLine: c.tagLine ?? "",
+      description: c.description ?? "",
+      thumbnailUrl: c.thumbnailUrl ?? "",
+      categoryId: c.categoryId ?? "",
+      priceInr: String(Math.round(c.priceCents / 100)),
+    });
   }, [data]);
 
   const invalidate = () => {
@@ -104,6 +108,7 @@ export function CourseDetailsContent() {
       ).data,
     onSuccess: () => {
       toast.success("Course updated");
+      hydratedCourseId.current = null;
       invalidate();
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Update failed"),
