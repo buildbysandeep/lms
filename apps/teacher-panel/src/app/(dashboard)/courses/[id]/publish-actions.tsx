@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { CheckCircle2, Circle, Loader2, Rocket, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
-  deleteCourseAction,
   fetchReadinessAction,
   publishCourseAction,
+  requestCourseDeletionAction,
   type ReadinessItem,
 } from "../actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -24,11 +24,13 @@ export function CoursePublishActions({
   courseId,
   status,
   isVerified,
+  deletionRequestedAt,
   initialReadiness,
 }: {
   courseId: string;
   status: string;
   isVerified: boolean;
+  deletionRequestedAt?: string | null;
   initialReadiness?: Readiness | null;
 }) {
   const [pending, start] = useTransition();
@@ -40,6 +42,8 @@ export function CoursePublishActions({
 
   const isLive = status === "PUBLISHED";
   const inReview = status === "PENDING_REVIEW";
+  const isArchived = status === "ARCHIVED";
+  const deletionPending = Boolean(deletionRequestedAt);
 
   // Re-sync from server-provided readiness whenever it changes (router.refresh()
   // re-runs the layout and passes fresh data after a details/curriculum edit).
@@ -92,13 +96,13 @@ export function CoursePublishActions({
     });
   }
 
-  function doDelete() {
+  function doRequestDeletion() {
     setConfirmKind(null);
     start(async () => {
       try {
-        await deleteCourseAction(courseId);
-        toast.success("Course deleted");
-        router.push("/courses");
+        await requestCourseDeletionAction(courseId);
+        toast.success("Deletion request sent — an admin will review it");
+        router.refresh();
       } catch (e) {
         toast.error((e as Error).message);
       }
@@ -123,7 +127,7 @@ export function CoursePublishActions({
         )}
         <button
           onClick={() => setConfirmKind("publish")}
-          disabled={pending || isLive || inReview || (!ready && !loadingChecklist)}
+          disabled={pending || isLive || inReview || isArchived || (!ready && !loadingChecklist)}
           className="soul-gradient flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white shadow-lg shadow-primary/20 disabled:opacity-60"
         >
           {pending ? (
@@ -137,14 +141,38 @@ export function CoursePublishActions({
         </button>
         <button
           onClick={() => setConfirmKind("delete")}
-          disabled={pending}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-error-container/60 text-error hover:bg-error-container/30"
-          title="Delete course"
-          aria-label="Delete course"
+          disabled={pending || deletionPending || isArchived}
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-error-container/60 text-error hover:bg-error-container/30 disabled:opacity-50"
+          title={
+            isArchived
+              ? "Course archived by admin"
+              : deletionPending
+                ? "Deletion pending admin review"
+                : "Request course deletion"
+          }
+          aria-label={
+            isArchived
+              ? "Course archived by admin"
+              : deletionPending
+                ? "Deletion pending admin review"
+                : "Request course deletion"
+          }
         >
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
+
+      {isArchived && (
+        <p className="text-xs font-semibold text-on-surface-variant md:text-right">
+          This course has been archived by an admin and is no longer visible to students.
+        </p>
+      )}
+
+      {deletionPending && !isArchived && (
+        <p className="text-xs font-semibold text-error md:text-right">
+          Deletion requested — waiting for admin approval
+        </p>
+      )}
 
       {/* Readiness checklist */}
       {!isLive && (
@@ -194,12 +222,12 @@ export function CoursePublishActions({
       />
       <ConfirmDialog
         open={confirmKind === "delete"}
-        title="Delete course?"
-        message="This permanently removes the course and all its content. This cannot be undone."
-        confirmLabel="Delete"
+        title="Request course deletion?"
+        message="An admin will review your request. If approved, the course will be archived and hidden from new students. Your content stays in the system."
+        confirmLabel="Send request"
         destructive
         busy={pending}
-        onConfirm={doDelete}
+        onConfirm={doRequestDeletion}
         onCancel={() => setConfirmKind(null)}
       />
     </div>

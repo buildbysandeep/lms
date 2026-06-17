@@ -12,7 +12,7 @@ export async function courseRoutes(app: FastifyInstance) {
   app.get("/", async (request) => {
     const query = paginationSchema
       .extend({
-        status: z.enum(["DRAFT", "PENDING_REVIEW", "PUBLISHED", "HIDDEN", "REJECTED"]).optional(),
+        status: z.enum(["DRAFT", "PENDING_REVIEW", "PUBLISHED", "HIDDEN", "REJECTED", "ARCHIVED"]).optional(),
         categoryId: z.string().optional(),
         compliance: z.enum(["OK", "FLAGGED", "REVIEW"]).optional(),
       })
@@ -80,6 +80,7 @@ export async function courseRoutes(app: FastifyInstance) {
             name: course.instructor.user.name,
             avatarUrl: course.instructor.user.avatarUrl,
           },
+          deletionRequestedAt: course.deletionRequestedAt,
           submittedAt: course.submittedAt,
           updatedAt: course.updatedAt,
         })),
@@ -91,6 +92,7 @@ export async function courseRoutes(app: FastifyInstance) {
         featured: await prisma.course.count({ where: { isFeatured: true } }),
         flagged: await prisma.course.count({ where: { compliance: "FLAGGED" } }),
         pendingUpdate: summary.PENDING_REVIEW ?? 0,
+        pendingDeletion: await prisma.course.count({ where: { deletionRequestedAt: { not: null } } }),
       },
     };
   });
@@ -157,7 +159,7 @@ export async function courseRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const body = z
       .object({
-        status: z.enum(["DRAFT", "PENDING_REVIEW", "PUBLISHED", "HIDDEN", "REJECTED"]),
+        status: z.enum(["DRAFT", "PENDING_REVIEW", "PUBLISHED", "HIDDEN", "REJECTED", "ARCHIVED"]),
       })
       .parse(request.body);
     const course = await prisma.course.update({
@@ -185,6 +187,50 @@ export async function courseRoutes(app: FastifyInstance) {
     await logAudit({
       request,
       action: body.featured ? "course.featured" : "course.unfeatured",
+      actorId: request.currentUser!.id,
+      targetType: "Course",
+      targetId: course.id,
+      targetName: course.title,
+    });
+    return { course };
+  });
+
+  app.post("/:id/archive", async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const existing = await prisma.course.findUnique({ where: { id } });
+    if (!existing) throw notFound("Course not found");
+    const course = await prisma.course.update({
+      where: { id },
+      data: {
+        status: "ARCHIVED",
+        archivedAt: new Date(),
+        isFeatured: false,
+        deletionRequestedAt: null,
+      },
+    });
+    await logAudit({
+      request,
+      action: "course.archived",
+      actorId: request.currentUser!.id,
+      targetType: "Course",
+      targetId: course.id,
+      targetName: course.title,
+    });
+    return { course };
+  });
+
+  app.post("/:id/unarchive", async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const existing = await prisma.course.findUnique({ where: { id } });
+    if (!existing) throw notFound("Course not found");
+    if (existing.status !== "ARCHIVED") throw notFound("Course is not archived");
+    const course = await prisma.course.update({
+      where: { id },
+      data: { status: "DRAFT", archivedAt: null },
+    });
+    await logAudit({
+      request,
+      action: "course.unarchived",
       actorId: request.currentUser!.id,
       targetType: "Course",
       targetId: course.id,

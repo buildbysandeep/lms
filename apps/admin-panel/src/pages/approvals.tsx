@@ -1,4 +1,4 @@
-import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   Clock, CheckCircle2, XCircle, Eye, ClipboardList, AlertTriangle, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Badge, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, Textarea } from "@lms/ui";
+import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   Clock, CheckCircle2, XCircle, Eye, ClipboardList, AlertTriangle, Trash2, } from "lucide-react"; import Link from "next/link"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Badge, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, Textarea } from "@lms/ui";
 import { StatCard } from "./students";
 import { initials, relativeTime } from "@/lib/utils";
 
@@ -18,15 +18,34 @@ type ApprovalsResponse = ListResponse<ApprovalCourse> & {
   insights: { avgTurnaroundDays: number; slaTargetDays: number; overdueCount: number };
 };
 
+type DeletionRequest = {
+  id: string;
+  title: string;
+  status: string;
+  deletionRequestedAt: string;
+  totalStudents: number;
+  category: { id: string; name: string } | null;
+  instructor: { name: string; email: string; avatarUrl: string | null };
+};
+
 export function ApprovalsPage() {
   const queryClient = useQueryClient();
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [rejectingDeletionId, setRejectingDeletionId] = useState<string | null>(null);
+  const [deletionReason, setDeletionReason] = useState("");
 
   const { data, isLoading } = useQuery<ApprovalsResponse>({
     queryKey: ["approvals"],
     queryFn: async () =>
       (await api.get<ApprovalsResponse>("/admin/approvals", { params: { pageSize: 25 } })).data,
+  });
+
+  const { data: deletions, isLoading: deletionsLoading } = useQuery<ListResponse<DeletionRequest>>({
+    queryKey: ["approvals-deletions"],
+    queryFn: async () =>
+      (await api.get<ListResponse<DeletionRequest>>("/admin/approvals/deletions", { params: { pageSize: 25 } }))
+        .data,
   });
 
   const approve = useMutation({
@@ -41,6 +60,25 @@ export function ApprovalsPage() {
       setRejectingId(null);
       setReason("");
       void queryClient.invalidateQueries({ queryKey: ["approvals"] });
+    },
+  });
+
+  const approveDeletion = useMutation({
+    mutationFn: async (id: string) => (await api.post(`/admin/approvals/deletions/${id}/approve`)).data,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["approvals-deletions"] });
+      void queryClient.invalidateQueries({ queryKey: ["courses"] });
+    },
+  });
+
+  const rejectDeletion = useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) =>
+      (await api.post(`/admin/approvals/deletions/${id}/reject`, { reason })).data,
+    onSuccess: () => {
+      setRejectingDeletionId(null);
+      setDeletionReason("");
+      void queryClient.invalidateQueries({ queryKey: ["approvals-deletions"] });
+      void queryClient.invalidateQueries({ queryKey: ["courses"] });
     },
   });
 
@@ -184,6 +222,95 @@ export function ApprovalsPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-headline text-lg font-bold text-on-surface">Deletion requests</p>
+              <p className="text-sm text-on-surface-variant">
+                Teachers request removal here — approve to archive the course (data is kept).
+              </p>
+            </div>
+            <Badge variant="error">
+              <Trash2 className="h-3.5 w-3.5" /> {deletions?.pagination.total ?? 0} pending
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <THead>
+              <TR>
+                <TH>Course</TH>
+                <TH>Instructor</TH>
+                <TH>Requested</TH>
+                <TH>Students</TH>
+                <TH>Status</TH>
+                <TH className="text-right">Actions</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {deletionsLoading ? (
+                Array.from({ length: 2 }).map((_, i) => (
+                  <TR key={i}>
+                    <TD colSpan={6}>
+                      <Skeleton className="h-10 w-full" />
+                    </TD>
+                  </TR>
+                ))
+              ) : deletions && deletions.items.length > 0 ? (
+                deletions.items.map((course) => (
+                  <TR key={course.id}>
+                    <TD>
+                      <Link href={`/courses/${course.id}`} className="font-semibold text-primary hover:underline">
+                        {course.title}
+                      </Link>
+                    </TD>
+                    <TD>
+                      <div>
+                        <p className="text-sm font-medium">{course.instructor.name}</p>
+                        <p className="text-[11px] text-on-surface-variant">{course.instructor.email}</p>
+                      </div>
+                    </TD>
+                    <TD className="text-sm text-on-surface-variant">
+                      {relativeTime(course.deletionRequestedAt)}
+                    </TD>
+                    <TD className="text-sm">{course.totalStudents}</TD>
+                    <TD>
+                      <Badge variant="outline">{course.status.replace("_", " ")}</Badge>
+                    </TD>
+                    <TD className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => approveDeletion.mutate(course.id)}
+                          disabled={approveDeletion.isPending}
+                        >
+                          <Trash2 className="h-4 w-4" /> Archive
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setRejectingDeletionId(course.id)}
+                        >
+                          <XCircle className="h-4 w-4" /> Deny
+                        </Button>
+                      </div>
+                    </TD>
+                  </TR>
+                ))
+              ) : (
+                <TR>
+                  <TD colSpan={6} className="py-10 text-center text-sm text-on-surface-variant">
+                    No pending deletion requests.
+                  </TD>
+                </TR>
+              )}
+            </TBody>
+          </Table>
+        </CardContent>
+      </Card>
+
       <Dialog open={Boolean(rejectingId)} onOpenChange={(open) => !open && setRejectingId(null)}>
         <DialogContent>
           <DialogHeader>
@@ -207,6 +334,38 @@ export function ApprovalsPage() {
               }
             >
               Confirm rejection
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(rejectingDeletionId)} onOpenChange={(open) => !open && setRejectingDeletionId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Deny deletion request</DialogTitle>
+            <DialogDescription>
+              The course will remain active. You can optionally note why deletion was denied.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={deletionReason}
+            onChange={(e) => setDeletionReason(e.target.value)}
+            placeholder="Optional reason for the instructor..."
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectingDeletionId(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={rejectDeletion.isPending}
+              onClick={() =>
+                rejectingDeletionId
+                  ? rejectDeletion.mutate({ id: rejectingDeletionId, reason: deletionReason })
+                  : undefined
+              }
+            >
+              Keep course
             </Button>
           </DialogFooter>
         </DialogContent>

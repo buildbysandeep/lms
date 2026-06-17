@@ -15,6 +15,7 @@ type CourseDetail = {
   status: string;
   priceCents: number;
   thumbnailUrl: string | null;
+  deletionRequestedAt: string | null;
   avgRating: number;
   totalReviews: number;
   totalStudents: number;
@@ -94,6 +95,7 @@ export default async function CourseLayout({
           courseId={course.id}
           status={course.status}
           isVerified={isVerified}
+          deletionRequestedAt={course.deletionRequestedAt}
           initialReadiness={readiness}
         />
       </header>

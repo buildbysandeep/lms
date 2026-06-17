@@ -117,4 +117,89 @@ export async function approvalRoutes(app: FastifyInstance) {
     });
     return { course: updated };
   });
+
+  app.get("/deletions", async (request) => {
+    const query = paginationSchema.parse(request.query);
+
+    const where = { deletionRequestedAt: { not: null } };
+    const [total, rows] = await Promise.all([
+      prisma.course.count({ where }),
+      prisma.course.findMany({
+        where,
+        orderBy: { deletionRequestedAt: "asc" },
+        ...paginate(query.page, query.pageSize),
+        include: {
+          instructor: { include: { user: { select: { name: true, avatarUrl: true, email: true } } } },
+          category: true,
+          _count: { select: { enrollments: true } },
+        },
+      }),
+    ]);
+
+    return buildListResponse(
+      rows.map((course) => ({
+        id: course.id,
+        title: course.title,
+        status: course.status,
+        deletionRequestedAt: course.deletionRequestedAt,
+        totalStudents: course._count.enrollments,
+        category: course.category ? { id: course.category.id, name: course.category.name } : null,
+        instructor: {
+          name: course.instructor.user.name,
+          email: course.instructor.user.email,
+          avatarUrl: course.instructor.user.avatarUrl,
+        },
+      })),
+      total,
+      query,
+    );
+  });
+
+  app.post("/deletions/:id/approve", async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const course = await prisma.course.findUnique({ where: { id } });
+    if (!course) throw notFound("Course not found");
+    if (!course.deletionRequestedAt) throw notFound("No deletion request for this course");
+    const updated = await prisma.course.update({
+      where: { id },
+      data: {
+        status: "ARCHIVED",
+        archivedAt: new Date(),
+        isFeatured: false,
+        deletionRequestedAt: null,
+      },
+    });
+    await logAudit({
+      request,
+      action: "course.deletion_approved",
+      actorId: request.currentUser!.id,
+      targetType: "Course",
+      targetId: id,
+      targetName: course.title,
+      metadata: { archived: true },
+    });
+    return { course: updated, archived: true };
+  });
+
+  app.post("/deletions/:id/reject", async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const body = z.object({ reason: z.string().optional() }).parse(request.body ?? {});
+    const course = await prisma.course.findUnique({ where: { id } });
+    if (!course) throw notFound("Course not found");
+    if (!course.deletionRequestedAt) throw notFound("No deletion request for this course");
+    const updated = await prisma.course.update({
+      where: { id },
+      data: { deletionRequestedAt: null },
+    });
+    await logAudit({
+      request,
+      action: "course.deletion_rejected",
+      actorId: request.currentUser!.id,
+      targetType: "Course",
+      targetId: id,
+      targetName: course.title,
+      metadata: body.reason ? { reason: body.reason } : undefined,
+    });
+    return { course: updated };
+  });
 }

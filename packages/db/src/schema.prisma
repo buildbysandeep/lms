@@ -40,6 +40,7 @@ enum CourseStatus {
   PUBLISHED
   HIDDEN
   REJECTED
+  ARCHIVED
 }
 
 enum CoursePriority {
@@ -395,6 +396,8 @@ model Course {
 
   submittedAt       DateTime?
   reviewedAt        DateTime?
+  deletionRequestedAt DateTime?
+  archivedAt          DateTime?
   lastContentEditAt DateTime?
   publishedAt       DateTime?
   createdAt   DateTime  @default(now())
@@ -413,6 +416,7 @@ model Course {
   @@index([status])
   @@index([categoryId])
   @@index([instructorId])
+  @@index([deletionRequestedAt])
 }
 
 model CourseModule {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"; import Link from "next/link"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { useRouter } from "next/router"; import {   BookOpen, Flag, Search, Star, Sparkles, EyeOff, Eye, Pencil, Trash2, Download, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Avatar, AvatarFallback, AvatarImage, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
+import { useState, useEffect } from "react"; import Link from "next/link"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { useRouter } from "next/router"; import {   BookOpen, Flag, Search, Star, Sparkles, EyeOff, Eye, Pencil, Archive, Download, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Avatar, AvatarFallback, AvatarImage, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatCard, StatusBadge } from "./students";
 import { initials } from "@/lib/utils";
 
@@ -61,8 +61,13 @@ export function CoursesPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["courses"] }),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => (await api.delete(`/admin/courses/${id}`)).data,
+  const archiveMutation = useMutation({
+    mutationFn: async (id: string) => (await api.post(`/admin/courses/${id}/archive`)).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["courses"] }),
+  });
+
+  const unarchiveMutation = useMutation({
+    mutationFn: async (id: string) => (await api.post(`/admin/courses/${id}/unarchive`)).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["courses"] }),
   });
 
@@ -112,6 +117,7 @@ export function CoursesPage() {
                 <SelectItem value="HIDDEN">Hidden</SelectItem>
                 <SelectItem value="DRAFT">Draft</SelectItem>
                 <SelectItem value="REJECTED">Rejected</SelectItem>
+                <SelectItem value="ARCHIVED">Archived</SelectItem>
               </SelectContent>
             </Select>
             <Select value={compliance} onValueChange={(value) => { setCompliance(value); setPage(1); }}>
@@ -199,7 +205,16 @@ export function CoursesPage() {
                             <Pencil className="h-4 w-4" />
                           </Link>
                         </Button>
-                        {course.status === "HIDDEN" ? (
+                        {course.status === "ARCHIVED" ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title="Restore to draft"
+                            onClick={() => unarchiveMutation.mutate(course.id)}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        ) : course.status === "HIDDEN" ? (
                           <Button
                             size="sm"
                             variant="ghost"
@@ -223,13 +238,19 @@ export function CoursesPage() {
                         <Button
                           size="sm"
                           variant="ghost"
+                          title="Archive course"
+                          disabled={course.status === "ARCHIVED"}
                           onClick={() => {
-                            if (confirm(`Delete "${course.title}"? This cannot be undone.`)) {
-                              deleteMutation.mutate(course.id);
+                            if (
+                              confirm(
+                                `Archive "${course.title}"? It will be hidden from students but kept in the database.`,
+                              )
+                            ) {
+                              archiveMutation.mutate(course.id);
                             }
                           }}
                         >
-                          <Trash2 className="h-4 w-4 text-error" />
+                          <Archive className="h-4 w-4 text-on-surface-variant" />
                         </Button>
                       </div>
                     </TD>

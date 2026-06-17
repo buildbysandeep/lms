@@ -68,18 +68,19 @@ export async function update(request: FastifyRequest) {
   return course;
 }
 
-export async function remove(request: FastifyRequest) {
+export async function requestDeletion(request: FastifyRequest) {
   const teacherId = request.currentUser!.teacherProfileId!;
   const { id } = request.params as { id: string };
-  await service.deleteCourse(id, teacherId);
+  const course = await service.requestCourseDeletion(id, teacherId);
   await logAudit({
     request,
-    action: "teacher.course.deleted",
+    action: "teacher.course.deletion_requested",
     actorId: request.currentUser!.id,
     targetType: "Course",
     targetId: id,
+    targetName: course.title,
   });
-  return { ok: true };
+  return { course, requested: true };
 }
 
 export async function submit(request: FastifyRequest) {

@@ -133,14 +133,37 @@ export function CourseDetailsContent() {
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed"),
   });
 
+  const archive = useMutation({
+    mutationFn: async () => (await api.post(`/admin/courses/${id}/archive`)).data,
+    onSuccess: () => {
+      toast.success("Course archived — it remains in the database but is hidden from students");
+      invalidate();
+    },
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed"),
+  });
+
+  const unarchive = useMutation({
+    mutationFn: async () => (await api.post(`/admin/courses/${id}/unarchive`)).data,
+    onSuccess: () => {
+      toast.success("Course restored to draft");
+      invalidate();
+    },
+    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Failed"),
+  });
+
+  const shellProps = {
+    onStatusChange: (s: string) => setStatus.mutate(s),
+    onFeatureChange: (f: boolean) => feature.mutate(f),
+    onArchive: () => archive.mutate(),
+    onUnarchive: () => unarchive.mutate(),
+    statusPending: setStatus.isPending,
+    featurePending: feature.isPending,
+    archivePending: archive.isPending || unarchive.isPending,
+  };
+
   if (!data) {
     return (
-      <CourseDetailShell
-        onStatusChange={(s) => setStatus.mutate(s)}
-        onFeatureChange={(f) => feature.mutate(f)}
-        statusPending={setStatus.isPending}
-        featurePending={feature.isPending}
-      >
+      <CourseDetailShell {...shellProps}>
         <p className="text-sm text-on-surface-variant">Loading…</p>
       </CourseDetailShell>
     );
@@ -148,12 +171,7 @@ export function CourseDetailsContent() {
   const c = data.course;
 
   return (
-    <CourseDetailShell
-      onStatusChange={(s) => setStatus.mutate(s)}
-      onFeatureChange={(f) => feature.mutate(f)}
-      statusPending={setStatus.isPending}
-      featurePending={feature.isPending}
-    >
+    <CourseDetailShell {...shellProps}>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

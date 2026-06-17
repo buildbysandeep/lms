@@ -3,6 +3,8 @@ import { useRouter } from "next/router";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Archive,
+  ArchiveRestore,
   Eye,
   EyeOff,
   Layers,
@@ -42,20 +44,27 @@ const STATUS_CHIPS: Record<string, string> = {
   PENDING_REVIEW: "bg-tertiary/10 text-tertiary",
   REJECTED: "bg-error-container/60 text-on-error-container",
   HIDDEN: "bg-surface-container-high text-on-surface-variant",
+  ARCHIVED: "bg-surface-container-high text-on-surface-variant",
 };
 
 export function CourseDetailShell({
   children,
   onStatusChange,
   onFeatureChange,
+  onArchive,
+  onUnarchive,
   statusPending,
   featurePending,
+  archivePending,
 }: {
   children: React.ReactNode;
   onStatusChange?: (status: string) => void;
   onFeatureChange?: (featured: boolean) => void;
+  onArchive?: () => void;
+  onUnarchive?: () => void;
   statusPending?: boolean;
   featurePending?: boolean;
+  archivePending?: boolean;
 }) {
   const router = useRouter();
   const id = typeof router.query.id === "string" ? router.query.id : undefined;
@@ -133,33 +142,54 @@ export function CourseDetailShell({
               size="sm"
               variant={c.isFeatured ? "secondary" : "outline"}
               onClick={() => onFeatureChange(!c.isFeatured)}
-              disabled={featurePending}
+              disabled={featurePending || c.status === "ARCHIVED"}
             >
               <Sparkles className="mr-1 h-4 w-4" /> {c.isFeatured ? "Featured" : "Feature"}
             </Button>
-            {c.status !== "PUBLISHED" ? (
-              <Button size="sm" onClick={() => onStatusChange("PUBLISHED")} disabled={statusPending}>
-                <Rocket className="mr-1 h-4 w-4" /> Publish
-              </Button>
+            {c.status === "ARCHIVED" ? (
+              onUnarchive && (
+                <Button size="sm" variant="outline" onClick={onUnarchive} disabled={archivePending}>
+                  <ArchiveRestore className="mr-1 h-4 w-4" /> Restore to draft
+                </Button>
+              )
             ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onStatusChange("HIDDEN")}
-                disabled={statusPending}
-              >
-                <EyeOff className="mr-1 h-4 w-4" /> Hide
-              </Button>
-            )}
-            {c.status === "HIDDEN" && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onStatusChange("PUBLISHED")}
-                disabled={statusPending}
-              >
-                <Eye className="mr-1 h-4 w-4" /> Unhide
-              </Button>
+              <>
+                {c.status !== "PUBLISHED" ? (
+                  <Button size="sm" onClick={() => onStatusChange("PUBLISHED")} disabled={statusPending}>
+                    <Rocket className="mr-1 h-4 w-4" /> Publish
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onStatusChange("HIDDEN")}
+                    disabled={statusPending}
+                  >
+                    <EyeOff className="mr-1 h-4 w-4" /> Hide
+                  </Button>
+                )}
+                {c.status === "HIDDEN" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onStatusChange("PUBLISHED")}
+                    disabled={statusPending}
+                  >
+                    <Eye className="mr-1 h-4 w-4" /> Unhide
+                  </Button>
+                )}
+                {onArchive && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={onArchive}
+                    disabled={archivePending}
+                    className="border-error-container/60 text-error hover:bg-error-container/30"
+                  >
+                    <Archive className="mr-1 h-4 w-4" /> Archive
+                  </Button>
+                )}
+              </>
             )}
           </div>
         )}

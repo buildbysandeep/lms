@@ -27,8 +27,9 @@ export async function updateCourseAction(id: string, payload: Partial<CreateCour
   return out;
 }
 
-export async function deleteCourseAction(id: string) {
-  await apiDelete(`/api/teacher/courses/${id}`);
+export async function requestCourseDeletionAction(id: string) {
+  await apiPost(`/api/teacher/courses/${id}/request-deletion`, {});
+  revalidatePath(`/courses/${id}`);
   revalidatePath("/courses");
 }
 

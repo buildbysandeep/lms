@@ -98,7 +98,7 @@ export type CourseListFilter = "all" | "published" | "drafts";
 export async function listCourses(teacherProfileId: string, filter: CourseListFilter = "all") {
   const where: Record<string, unknown> = { instructorId: teacherProfileId };
   if (filter === "published") where.status = "PUBLISHED";
-  if (filter === "drafts") where.status = { in: ["DRAFT", "PENDING_REVIEW", "REJECTED"] };
+  if (filter === "drafts") where.status = { in: ["DRAFT", "PENDING_REVIEW", "REJECTED", "ARCHIVED"] };
 
   const courses = await prisma.course.findMany({
     where,
@@ -265,10 +265,21 @@ export async function updateBasics(
   });
 }
 
-export async function deleteCourse(courseId: string, teacherProfileId: string) {
+export async function requestCourseDeletion(courseId: string, teacherProfileId: string) {
   await assertCourseOwnership(courseId, teacherProfileId);
-  await prisma.course.delete({ where: { id: courseId } });
-  return { ok: true };
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { id: true, title: true, deletionRequestedAt: true },
+  });
+  if (!course) throw notFound("Course not found");
+  if (course.deletionRequestedAt) {
+    throw badRequest("A deletion request is already pending admin review");
+  }
+  return prisma.course.update({
+    where: { id: courseId },
+    data: { deletionRequestedAt: new Date() },
+    select: { id: true, title: true, deletionRequestedAt: true },
+  });
 }
 
 export async function submitForReview(courseId: string, teacherProfileId: string) {
