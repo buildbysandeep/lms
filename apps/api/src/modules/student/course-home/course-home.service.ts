@@ -41,6 +41,16 @@ export async function getCourseHome(studentId: string, courseId: string) {
 
   const threadCount = await prisma.qnAThread.count({ where: { courseId } });
 
+  const announcementIds = course.announcements.map((a) => a.id);
+  const readRows =
+    announcementIds.length > 0
+      ? await prisma.courseAnnouncementRead.findMany({
+          where: { studentId, announcementId: { in: announcementIds } },
+          select: { announcementId: true, readAt: true },
+        })
+      : [];
+  const readByAnnouncement = new Map(readRows.map((r) => [r.announcementId, r.readAt]));
+
   // Find next lesson to resume
   let resumeLesson: { id: string; title: string; moduleTitle: string } | null = null;
   outer: for (const m of course.modules) {
@@ -105,6 +115,8 @@ export async function getCourseHome(studentId: string, courseId: string) {
       title: a.title,
       body: a.body,
       sentAt: a.sentAt,
+      isRead: readByAnnouncement.has(a.id),
+      readAt: readByAnnouncement.get(a.id) ?? null,
     })),
     reviews: course.reviews.map((r) => ({
       id: r.id,

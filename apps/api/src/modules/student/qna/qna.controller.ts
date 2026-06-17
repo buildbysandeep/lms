@@ -13,7 +13,7 @@ const listQuery = z.object({
 const createSchema = z.object({
   courseId: z.string(),
   title: z.string().min(5).max(200),
-  body: z.string().min(5).max(5000),
+  body: z.string().min(50).max(5000),
   moduleHint: z.string().nullish(),
 });
 
@@ -29,7 +29,8 @@ export async function listThreads(request: FastifyRequest) {
 export async function getThread(request: FastifyRequest) {
   const { id } = request.params as { id: string };
   const studentId = request.currentUser!.studentProfileId!;
-  return service.getThread(studentId, id);
+  const userId = request.currentUser!.id;
+  return service.getThread(studentId, userId, id);
 }
 
 export async function createThread(request: FastifyRequest) {
@@ -51,4 +52,16 @@ export async function vote(request: FastifyRequest) {
   const { id } = request.params as { id: string };
   const studentId = request.currentUser!.studentProfileId!;
   return service.toggleVote(studentId, id);
+}
+
+export async function listReplyNotifications(request: FastifyRequest) {
+  const studentId = request.currentUser!.studentProfileId!;
+  const userId = request.currentUser!.id;
+  return service.listQnaReplyNotifications(studentId, userId);
+}
+
+export async function qnaReplyUnreadCount(request: FastifyRequest) {
+  const studentId = request.currentUser!.studentProfileId!;
+  const userId = request.currentUser!.id;
+  return service.getQnaReplyUnreadCount(studentId, userId);
 }

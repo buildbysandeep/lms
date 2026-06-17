@@ -248,6 +248,8 @@ model StudentProfile {
   qnaVotes        QnAThreadVote[]
   quizAttempts    QuizAttempt[]
   lessonSubmissions LessonSubmission[]
+  announcementReads CourseAnnouncementRead[]
+  qnaThreadReads    QnAThreadAuthorRead[]
 
   @@index([userId])
 }
@@ -707,9 +709,24 @@ model CourseAnnouncement {
   authorId    String?
   createdAt   DateTime                  @default(now())
   updatedAt   DateTime                  @updatedAt
+  reads       CourseAnnouncementRead[]
 
   @@index([courseId])
   @@index([status])
+}
+
+model CourseAnnouncementRead {
+  id             String   @id @default(cuid())
+  announcementId String
+  studentId      String
+  readAt         DateTime @default(now())
+
+  announcement CourseAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  student      StudentProfile     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, studentId])
+  @@index([studentId])
+  @@index([announcementId])
 }
 
 // ---------------------------------------------------------------
@@ -734,6 +751,7 @@ model QnAThread {
 
   messages    QnAMessage[]
   voteRecords QnAThreadVote[]
+  authorReads QnAThreadAuthorRead[]
 
   @@index([courseId])
   @@index([status])
@@ -743,6 +761,18 @@ model QnAThreadVote {
   threadId  String
   studentId String
   createdAt DateTime @default(now())
+
+  thread  QnAThread      @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, studentId])
+  @@index([studentId])
+}
+
+model QnAThreadAuthorRead {
+  threadId   String
+  studentId  String
+  lastReadAt DateTime @default(now())
 
   thread  QnAThread      @relation(fields: [threadId], references: [id], onDelete: Cascade)
   student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)

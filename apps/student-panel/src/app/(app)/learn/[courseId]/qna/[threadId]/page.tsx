@@ -107,8 +107,11 @@ export default async function ThreadDetailPage({
 
       <div className="space-y-3">
         <h2 className="font-headline text-base font-bold uppercase tracking-widest text-on-surface-variant">
-          {thread.messages.length} replies
+          {thread.messages.length} {thread.messages.length === 1 ? "reply" : "replies"}
         </h2>
+        {thread.messages.length === 0 && (
+          <p className="text-sm text-on-surface-variant">No replies yet. Be the first to help!</p>
+        )}
         {thread.messages.map((m) => (
           <div
             key={m.id}

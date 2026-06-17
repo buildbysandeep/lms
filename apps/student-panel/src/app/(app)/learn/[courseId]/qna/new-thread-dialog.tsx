@@ -5,9 +5,14 @@ import { toast } from "sonner";
 import { Plus, X } from "lucide-react";
 import { createThreadAction } from "./actions";
 
+const TITLE_MIN = 5;
+const BODY_MIN = 50;
+const BODY_MAX = 5000;
+
 export function NewThreadDialog({ courseId }: { courseId: string }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [bodyLen, setBodyLen] = useState(0);
 
   return (
     <>
@@ -22,7 +27,7 @@ export function NewThreadDialog({ courseId }: { courseId: string }) {
           <div className="ghost-border w-full max-w-xl rounded-3xl bg-surface-container-lowest p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-headline text-xl font-extrabold">Ask a question</h2>
-              <button onClick={() => setOpen(false)}>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close">
                 <X className="h-5 w-5 text-on-surface-variant" />
               </button>
             </div>
@@ -38,27 +43,55 @@ export function NewThreadDialog({ courseId }: { courseId: string }) {
                   }
                 })
               }
-              className="space-y-3"
+              className="space-y-4"
             >
-              <input
-                name="title"
-                required
-                placeholder="What's your question?"
-                className="w-full rounded-xl border-none bg-surface-container-highest py-3 px-4 text-sm"
-              />
-              <input
-                name="moduleHint"
-                placeholder="Module or topic (optional)"
-                className="w-full rounded-xl border-none bg-surface-container-highest py-3 px-4 text-sm"
-              />
-              <textarea
-                name="body"
-                required
-                rows={5}
-                placeholder="Share the details of your question so others can help…"
-                className="w-full rounded-xl border-none bg-surface-container-highest p-4 text-sm"
-              />
-              <div className="flex items-center justify-end gap-2">
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold text-on-surface">Title</span>
+                <input
+                  name="title"
+                  required
+                  minLength={TITLE_MIN}
+                  maxLength={200}
+                  placeholder="Summarize your question in one line"
+                  className="w-full rounded-xl border-none bg-surface-container-highest py-3 px-4 text-sm"
+                />
+                <span className="text-xs text-on-surface-variant">At least {TITLE_MIN} characters</span>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold text-on-surface">Module or topic</span>
+                <input
+                  name="moduleHint"
+                  maxLength={120}
+                  placeholder="e.g. Module 2 — Authentication (optional)"
+                  className="w-full rounded-xl border-none bg-surface-container-highest py-3 px-4 text-sm"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold text-on-surface">Details</span>
+                <textarea
+                  name="body"
+                  required
+                  minLength={BODY_MIN}
+                  maxLength={BODY_MAX}
+                  rows={8}
+                  placeholder="Share context, what you tried, and where you're stuck so others can help…"
+                  onChange={(e) => setBodyLen(e.target.value.length)}
+                  className="w-full rounded-xl border-none bg-surface-container-highest p-4 text-sm"
+                />
+                <span
+                  className={`text-xs ${
+                    bodyLen > 0 && bodyLen < BODY_MIN
+                      ? "font-semibold text-amber-700"
+                      : "text-on-surface-variant"
+                  }`}
+                >
+                  {bodyLen}/{BODY_MAX} · minimum {BODY_MIN} characters
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setOpen(false)}

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../../lib/prisma.js";
 import { forbidden, notFound } from "../../../lib/errors.js";
 import { requireEnrollment } from "../shared/enrollment-access.service.js";
+import { filterReplyMessages, isSeedDuplicateMessage } from "../../../lib/qna-messages.js";
 
 export type ThreadFilters = {
   status?: "OPEN" | "ANSWERED" | "LOCKED";
@@ -34,6 +35,7 @@ export async function listThreads(studentId: string, courseId: string, filters: 
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
+        messages: { orderBy: { createdAt: "asc" }, take: 1, select: { authorId: true, body: true } },
         _count: { select: { messages: true } },
       },
     }),
@@ -71,7 +73,11 @@ export async function listThreads(studentId: string, courseId: string, filters: 
         isPinned: t.isPinned,
         views: t.views,
         votes: t.votes,
-        replies: t._count.messages,
+        replies: (() => {
+          const first = t.messages[0];
+          const seed = first ? isSeedDuplicateMessage(t, first) : false;
+          return Math.max(0, t._count.messages - (seed ? 1 : 0));
+        })(),
         moduleHint: t.moduleHint,
         lastActivityAt: t.lastActivityAt,
         createdAt: t.createdAt,
@@ -94,7 +100,7 @@ export async function listThreads(studentId: string, courseId: string, filters: 
   };
 }
 
-export async function getThread(studentId: string, threadId: string) {
+export async function getThread(studentId: string, userId: string, threadId: string) {
   const thread = await prisma.qnAThread.findUnique({
     where: { id: threadId },
     include: {
@@ -119,7 +125,16 @@ export async function getThread(studentId: string, threadId: string) {
   // Increment views
   await prisma.qnAThread.update({ where: { id: threadId }, data: { views: { increment: 1 } } });
 
+  if (thread.authorId === userId) {
+    await prisma.qnAThreadAuthorRead.upsert({
+      where: { threadId_studentId: { threadId, studentId } },
+      create: { threadId, studentId },
+      update: { lastReadAt: new Date() },
+    });
+  }
+
   const threadAuthor = authorMap.get(thread.authorId);
+  const replyMessages = filterReplyMessages(thread, thread.messages);
 
   return {
     id: thread.id,
@@ -139,7 +154,7 @@ export async function getThread(studentId: string, threadId: string) {
       kind: threadAuthor?.kind ?? "STUDENT",
     },
     hasVoted: voted,
-    messages: thread.messages.map((m) => {
+    messages: replyMessages.map((m) => {
       const a = authorMap.get(m.authorId);
       return {
         id: m.id,
@@ -170,13 +185,6 @@ export async function createThread(
       title: input.title,
       body: input.body,
       moduleHint: input.moduleHint ?? null,
-      messages: {
-        create: {
-          authorId: userId,
-          authorKind: "STUDENT",
-          body: input.body,
-        },
-      },
     },
   });
 }
@@ -228,4 +236,55 @@ export async function toggleVote(studentId: string, threadId: string) {
     }),
   ]);
   return { voted: true };
+}
+
+export async function listQnaReplyNotifications(studentId: string, userId: string) {
+  const threads = await prisma.qnAThread.findMany({
+    where: { authorId: userId },
+    include: {
+      course: { select: { id: true, title: true } },
+      authorReads: { where: { studentId }, take: 1 },
+      messages: { orderBy: { createdAt: "asc" } },
+    },
+    orderBy: { lastActivityAt: "desc" },
+    take: 30,
+  });
+
+  const items = threads
+    .map((t) => {
+      const lastReadAt = t.authorReads[0]?.lastReadAt ?? new Date(0);
+      const replies = filterReplyMessages(t, t.messages).filter(
+        (m) => m.authorId !== userId && m.createdAt > lastReadAt,
+      );
+      if (replies.length === 0) return null;
+      const latest = replies[replies.length - 1]!;
+      return {
+        threadId: t.id,
+        threadTitle: t.title,
+        courseId: t.courseId,
+        courseTitle: t.course.title,
+        unreadCount: replies.length,
+        latestReplyAt: latest.createdAt,
+      };
+    })
+    .filter(Boolean) as Array<{
+    threadId: string;
+    threadTitle: string;
+    courseId: string;
+    courseTitle: string;
+    unreadCount: number;
+    latestReplyAt: Date;
+  }>;
+
+  items.sort((a, b) => b.latestReplyAt.getTime() - a.latestReplyAt.getTime());
+
+  return {
+    unreadCount: items.reduce((sum, i) => sum + i.unreadCount, 0),
+    items,
+  };
+}
+
+export async function getQnaReplyUnreadCount(studentId: string, userId: string) {
+  const { unreadCount } = await listQnaReplyNotifications(studentId, userId);
+  return { unreadCount };
 }

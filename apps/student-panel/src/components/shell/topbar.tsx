@@ -1,15 +1,26 @@
 "use client";
 
-import { Bell, Flame, LogOut, Search } from "lucide-react";
+import { Flame, LogOut, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { initials } from "@lms/ui";
+import { NotificationBell } from "@/components/announcements/notification-bell";
 
 type User = { name: string; email: string; avatarUrl: string | null };
 type Stats = { streakDays: number; totalXP: number };
 
-export function Topbar({ user, stats }: { user: User; stats?: Stats }) {
+export function Topbar({
+  user,
+  stats,
+  unreadAnnouncements = 0,
+  initialQnaUnreadCount = 0,
+}: {
+  user: User;
+  stats?: Stats;
+  unreadAnnouncements?: number;
+  initialQnaUnreadCount?: number;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
 
@@ -47,10 +58,10 @@ export function Topbar({ user, stats }: { user: User; stats?: Stats }) {
             <span className="text-primary">{stats.totalXP.toLocaleString()} XP</span>
           </div>
         ) : null}
-        <button className="relative flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant hover:bg-surface-container">
-          <Bell className="h-4 w-4" />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-error" />
-        </button>
+        <NotificationBell
+          initialUnreadCount={unreadAnnouncements}
+          initialQnaUnreadCount={initialQnaUnreadCount}
+        />
         <Link
           href="/settings"
           className="flex items-center gap-3 rounded-full bg-surface-container-high px-3 py-1.5 text-sm hover:bg-surface-container"

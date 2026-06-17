@@ -18,6 +18,7 @@ export async function listAnnouncements(courseId: string, teacherProfileId: stri
     prisma.courseAnnouncement.findMany({
       where: { courseId },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      include: { _count: { select: { reads: true } } },
     }),
     prisma.courseAnnouncement.count({ where: { courseId, status: "SENT" } }),
     prisma.courseAnnouncement.count({ where: { courseId, status: "SCHEDULED" } }),
@@ -36,7 +37,10 @@ export async function listAnnouncements(courseId: string, teacherProfileId: stri
       : +(((avgOpenRate._sum.opens ?? 0) / (avgOpenRate._sum.reach ?? 1)) * 100).toFixed(0);
 
   return {
-    items,
+    items: items.map((a) => ({
+      ...a,
+      readCount: a._count.reads,
+    })),
     stats: {
       sent,
       scheduled,
@@ -123,4 +127,24 @@ export async function sendAnnouncement(id: string, teacherProfileId: string) {
       reach,
     },
   });
+}
+
+export async function getAnnouncementDetail(id: string, teacherProfileId: string) {
+  const ann = await ensureAnnouncementOwnership(id, teacherProfileId);
+  const [readCount, activeLearners] = await Promise.all([
+    prisma.courseAnnouncementRead.count({ where: { announcementId: id } }),
+    prisma.enrollment.count({ where: { courseId: ann.courseId, status: "ACTIVE" } }),
+  ]);
+  return {
+    id: ann.id,
+    title: ann.title,
+    body: ann.body,
+    status: ann.status,
+    sentAt: ann.sentAt,
+    scheduledAt: ann.scheduledAt,
+    reach: ann.reach || activeLearners,
+    readCount,
+    activeLearners,
+    createdAt: ann.createdAt,
+  };
 }

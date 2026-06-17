@@ -1,4 +1,5 @@
 import { prisma } from "../../../lib/prisma.js";
+import { filterReplyMessages, isSeedDuplicateMessage } from "../../../lib/qna-messages.js";
 import { forbidden, notFound } from "../../../lib/errors.js";
 
 async function assertThreadOwnership(threadId: string, teacherProfileId: string) {
@@ -35,7 +36,7 @@ export async function listThreads(
       messages: {
         take: 1,
         orderBy: { createdAt: "asc" },
-        select: { body: true },
+        select: { authorId: true, body: true },
       },
     },
   });
@@ -57,18 +58,23 @@ export async function listThreads(
   ]);
 
   return {
-    items: threads.map((t) => ({
+    items: threads.map((t) => {
+      const first = t.messages[0];
+      const seed = first ? isSeedDuplicateMessage(t, first) : false;
+      const replyCount = Math.max(0, t._count.messages - (seed ? 1 : 0));
+      return {
       id: t.id,
       title: t.title,
-      preview: t.messages[0]?.body ?? t.body,
+      preview: t.body,
       status: t.status,
-      replyCount: t._count.messages,
+      replyCount,
       course: t.course,
       moduleHint: t.moduleHint,
       author: authorMap.get(t.authorId) ?? null,
       lastActivityAt: t.lastActivityAt,
       createdAt: t.createdAt,
-    })),
+    };
+    }),
     stats: { unanswered, answered, total: unanswered + answered },
   };
 }
@@ -86,6 +92,8 @@ export async function getThread(threadId: string, teacherProfileId: string) {
   });
   const authorMap = new Map(authors.map((a) => [a.id, a]));
 
+  const replyMessages = filterReplyMessages(thread, messages);
+
   return {
     thread: {
       id: thread.id,
@@ -98,7 +106,7 @@ export async function getThread(threadId: string, teacherProfileId: string) {
       lastActivityAt: thread.lastActivityAt,
       createdAt: thread.createdAt,
     },
-    messages: messages.map((m) => ({
+    messages: replyMessages.map((m) => ({
       id: m.id,
       body: m.body,
       attachments: m.attachments,

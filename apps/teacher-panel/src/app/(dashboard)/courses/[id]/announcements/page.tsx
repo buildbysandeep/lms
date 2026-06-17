@@ -20,7 +20,7 @@ type Announcement = {
 };
 
 type Response = {
-  items: Announcement[];
+  items: Array<Announcement & { readCount?: number }>;
   stats: {
     sent: number;
     scheduled: number;

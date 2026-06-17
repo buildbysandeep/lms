@@ -69,6 +69,14 @@ export default async function ThreadPage({
       </div>
 
       <div className="space-y-3">
+        {data.messages.length > 0 && (
+          <h2 className="font-headline text-sm font-bold uppercase tracking-widest text-on-surface-variant">
+            {data.messages.length} {data.messages.length === 1 ? "reply" : "replies"}
+          </h2>
+        )}
+        {data.messages.length === 0 && (
+          <p className="text-sm text-on-surface-variant">No replies yet.</p>
+        )}
         {data.messages.map((m) => {
           const isTeacher = m.authorKind === "TEACHER";
           return (

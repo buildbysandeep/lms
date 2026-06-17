@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, LockKeyhole, MessageCircleQuestion, ThumbsUp, Pin } from "lucide-react";
+import { ArrowLeft, CheckCircle2, LockKeyhole, MessageCircleQuestion, ThumbsUp, Pin } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { NewThreadDialog } from "./new-thread-dialog";
@@ -64,6 +64,13 @@ export default async function QnAPage({
 
   return (
     <div className="space-y-6">
+      <Link
+        href={`/learn/${courseId}`}
+        className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline"
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to course
+      </Link>
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">Q&A</p>

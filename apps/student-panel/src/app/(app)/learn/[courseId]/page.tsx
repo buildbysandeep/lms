@@ -6,11 +6,11 @@ import {
   PlayCircle,
   Star,
   Award,
-  Megaphone,
 } from "lucide-react";
 import { apiGet } from "@/lib/api";
-import { formatDate, formatMinutes, timeAgo } from "@/lib/format";
+import { formatDate, formatMinutes } from "@/lib/format";
 import { EnrolledCurriculum } from "@/components/curriculum/enrolled-curriculum";
+import { CourseAnnouncements } from "@/components/announcements/course-announcements";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,14 @@ type CourseHome = {
       completedAt: string | null;
     }>;
   }>;
-  announcements: Array<{ id: string; title: string; body: string; sentAt: string | null }>;
+  announcements: Array<{
+    id: string;
+    title: string;
+    body: string;
+    sentAt: string | null;
+    isRead: boolean;
+    readAt: string | null;
+  }>;
   reviews: Array<{
     id: string;
     rating: number;
@@ -176,28 +183,7 @@ export default async function CourseHomePage({
         </section>
 
         <aside className="space-y-5">
-          {data.announcements.length > 0 && (
-            <div className="surface-card p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="font-headline text-base font-extrabold">Announcements</h3>
-                <Megaphone className="h-4 w-4 text-primary" />
-              </div>
-              <div className="space-y-4 text-sm">
-                {data.announcements.map((a) => (
-                  <div key={a.id}>
-                    <p className="font-bold">{a.title}</p>
-                    <p className="mt-1 text-xs text-on-surface-variant">
-                      {a.sentAt ? timeAgo(a.sentAt) : "Draft"}
-                    </p>
-                    <div
-                      className="mt-2 line-clamp-3 text-sm text-on-surface-variant"
-                      dangerouslySetInnerHTML={{ __html: a.body }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <CourseAnnouncements courseId={courseId} announcements={data.announcements} />
 
           <div className="surface-card p-5">
             <h3 className="mb-3 font-headline text-base font-extrabold">Course at a glance</h3>

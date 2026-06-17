@@ -43,3 +43,9 @@ export async function send(request: FastifyRequest) {
   const { id } = request.params as { id: string };
   return service.sendAnnouncement(id, teacherId);
 }
+
+export async function detail(request: FastifyRequest) {
+  const teacherId = request.currentUser!.teacherProfileId!;
+  const { id } = request.params as { id: string };
+  return service.getAnnouncementDetail(id, teacherId);
+}

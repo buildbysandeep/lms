@@ -12,6 +12,7 @@ import { studentSettingsRoutes } from "./settings/settings.routes.js";
 import { studentHelpRoutes } from "./help/help.routes.js";
 import { studentMarketingRoutes } from "./marketing/marketing.routes.js";
 import { studentReviewsRoutes } from "./reviews/reviews.routes.js";
+import { studentAnnouncementsRoutes } from "./announcements/announcements.routes.js";
 
 export async function registerStudentModules(app: FastifyInstance) {
   await app.register(studentAuthRoutes, { prefix: "/api/student/auth" });
@@ -27,4 +28,5 @@ export async function registerStudentModules(app: FastifyInstance) {
   await app.register(studentSettingsRoutes, { prefix: "/api/student/settings" });
   await app.register(studentHelpRoutes, { prefix: "/api/student/help" });
   await app.register(studentReviewsRoutes, { prefix: "/api/student/reviews" });
+  await app.register(studentAnnouncementsRoutes, { prefix: "/api/student/announcements" });
 }

@@ -11,16 +11,18 @@ export async function createThreadAction(formData: FormData) {
   const moduleHint = String(formData.get("moduleHint") ?? "").trim() || undefined;
 
   if (!title || !body) throw new Error("Title and details are required");
+  if (title.length < 5) throw new Error("Title must be at least 5 characters");
+  if (body.length < 50) throw new Error("Please write at least 50 characters in your question details");
 
   let threadId: string | undefined;
   try {
-    const res = await apiPost<{ thread: { id: string } }>(`/api/student/qna`, {
+    const res = await apiPost<{ id: string }>(`/api/student/qna`, {
       courseId,
       title,
       body,
       moduleHint,
     });
-    threadId = res.thread.id;
+    threadId = res.id;
   } catch (err) {
     if (err instanceof ApiError) throw new Error(err.message);
     throw err;

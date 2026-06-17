@@ -26,12 +26,13 @@ type FetchOptions = RequestInit & {
 export async function apiFetch<T = unknown>(path: string, opts: FetchOptions = {}): Promise<T> {
   const { token: explicitToken, noAuth, headers, ...init } = opts;
   const token = noAuth ? null : explicitToken ?? (await readToken());
+  const hasBody = init.body !== undefined && init.body !== "";
 
   const res = await fetch(`${API_URL}${path}`, {
     cache: "no-store",
     ...init,
     headers: {
-      "Content-Type": "application/json",
+      ...(hasBody ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(headers ?? {}),
     },
