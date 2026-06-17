@@ -15,6 +15,10 @@ import { RevenueChart } from "./revenue-chart";
 export const dynamic = "force-dynamic";
 
 type Dashboard = {
+  moderation: {
+    publicDisabled: boolean;
+    profilePublic: boolean;
+  };
   kpis: {
     totalRevenueCents: number;
     revenueTrendPct: number;
@@ -49,11 +53,38 @@ export default async function DashboardPage() {
     apiGet<Dashboard>("/api/teacher/dashboard/"),
     getSession(),
   ]);
-  const { kpis, revenueByDay, recentSales, transactions } = data;
+  const { moderation, kpis, revenueByDay, recentSales, transactions } = data;
   const verification = session?.user?.teacherProfile?.verificationStatus ?? "PENDING";
 
   return (
     <div className="space-y-8">
+      {moderation.publicDisabled && (
+        <div className="flex items-start gap-3 rounded-2xl border border-error/40 bg-error/5 p-4">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-error" />
+          <div>
+            <p className="text-sm font-bold text-on-surface">Public listing disabled</p>
+            <p className="mt-0.5 text-sm text-on-surface-variant">
+              Your courses are hidden from the public catalog and marketing pages. Enrolled students
+              can still access their courses. Contact platform support if you believe this is a
+              mistake.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!moderation.profilePublic && !moderation.publicDisabled && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="text-sm font-bold text-on-surface">Public profile hidden</p>
+            <p className="mt-0.5 text-sm text-on-surface-variant">
+              Your instructor profile page is not visible to students. Your courses may still appear
+              in the catalog unless public listing is also disabled.
+            </p>
+          </div>
+        </div>
+      )}
+
       {verification !== "VERIFIED" && (
         <div
           className={`flex items-start gap-3 rounded-2xl border p-4 ${

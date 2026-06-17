@@ -15,6 +15,8 @@ import {
   Star,
   UserX,
   Wallet,
+  Ban,
+  KeyRound,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/shell/page-header";
@@ -67,6 +69,7 @@ type TeacherDetail = {
       id: string;
       name: string;
       email: string;
+      status: "ACTIVE" | "PENDING" | "SUSPENDED" | "INVITED";
       avatarUrl: string | null;
       phone: string | null;
       location: string | null;
@@ -120,6 +123,13 @@ export function TeacherDetailPage() {
     onSuccess: invalidate,
   });
 
+  const accessMutation = useMutation({
+    mutationFn: async (action: "revoke" | "restore") =>
+      (await api.post(`/admin/teachers/${id}/${action === "revoke" ? "revoke-access" : "restore-access"}`))
+        .data,
+    onSuccess: invalidate,
+  });
+
   const shareMutation = useMutation({
     mutationFn: async (sharePercent: number) =>
       (await api.patch(`/admin/teachers/${id}/share`, { sharePercent })).data,
@@ -133,6 +143,7 @@ export function TeacherDetailPage() {
   if (!data) return <p className="text-sm text-on-surface-variant">Teacher not found.</p>;
 
   const t = data.teacher;
+  const accessRevoked = t.user.status === "SUSPENDED";
 
   return (
     <div className="space-y-6">
@@ -228,6 +239,26 @@ export function TeacherDetailPage() {
                   <Pencil className="h-4 w-4" />
                   Edit revenue share
                 </DropdownMenuItem>
+                <DropdownMenuSeparator className="mx-1 my-1 h-px bg-outline-variant/40" />
+                <DropdownMenuLabel>Account access</DropdownMenuLabel>
+                {accessRevoked ? (
+                  <DropdownMenuItem
+                    disabled={accessMutation.isPending}
+                    onSelect={() => accessMutation.mutate("restore")}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    Restore access
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    disabled={accessMutation.isPending}
+                    className="text-error focus:text-error"
+                    onSelect={() => accessMutation.mutate("revoke")}
+                  >
+                    <Ban className="h-4 w-4" />
+                    Revoke access
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
             <Dialog
@@ -293,6 +324,11 @@ export function TeacherDetailPage() {
                 {t.publicDisabled ? (
                   <span className="rounded-full bg-error-container px-2.5 py-0.5 text-xs font-semibold text-on-error-container">
                     Public disabled
+                  </span>
+                ) : null}
+                {accessRevoked ? (
+                  <span className="rounded-full bg-error px-2.5 py-0.5 text-xs font-semibold text-white">
+                    Access revoked
                   </span>
                 ) : null}
               </div>

@@ -323,6 +323,8 @@ enum TeacherNotificationKind {
   PROFILE_SHOWN
   PUBLIC_DISABLED
   PUBLIC_ENABLED
+  ACCESS_REVOKED
+  ACCESS_RESTORED
 }
 
 model TeacherNotification {

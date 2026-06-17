@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../../../lib/prisma.js";
 import { logAudit } from "../../../lib/audit.js";
+import { notFound } from "../../../lib/errors.js";
 import { safeNotifyTeacher } from "../../../lib/teacher-notifications.js";
 
 const moderationBodySchema = z.object({
@@ -79,5 +80,75 @@ export async function registerTeacherModerationRoutes(app: FastifyInstance) {
     }
 
     return { teacher };
+  });
+
+  app.post("/:id/revoke-access", async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const existing = await prisma.teacherProfile.findUnique({
+      where: { id },
+      include: { user: { select: { id: true, status: true } } },
+    });
+    if (!existing) throw notFound("Teacher not found");
+
+    const [user, teacher] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: existing.userId },
+        data: { status: "SUSPENDED" },
+      }),
+      prisma.teacherProfile.update({
+        where: { id },
+        data: { profilePublic: false, publicDisabled: true },
+      }),
+    ]);
+
+    await logAudit({
+      request,
+      action: "teacher.access.revoked",
+      actorId: request.currentUser!.id,
+      targetType: "TeacherProfile",
+      targetId: teacher.id,
+      targetName: user.email,
+    });
+
+    return { teacher: { ...teacher, user } };
+  });
+
+  app.post("/:id/restore-access", async (request) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params);
+    const existing = await prisma.teacherProfile.findUnique({
+      where: { id },
+      include: { user: { select: { id: true, status: true } } },
+    });
+    if (!existing) throw notFound("Teacher not found");
+
+    const [user, teacher] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: existing.userId },
+        data: { status: "ACTIVE" },
+      }),
+      prisma.teacherProfile.update({
+        where: { id },
+        data: { profilePublic: true, publicDisabled: false },
+      }),
+    ]);
+
+    await logAudit({
+      request,
+      action: "teacher.access.restored",
+      actorId: request.currentUser!.id,
+      targetType: "TeacherProfile",
+      targetId: teacher.id,
+      targetName: user.email,
+    });
+
+    safeNotifyTeacher({
+      teacherProfileId: teacher.id,
+      kind: "ACCESS_RESTORED",
+      title: "Account access restored",
+      body: "You can sign in again. Your profile and courses are visible on the public site.",
+      href: "/dashboard",
+    });
+
+    return { teacher: { ...teacher, user } };
   });
 }

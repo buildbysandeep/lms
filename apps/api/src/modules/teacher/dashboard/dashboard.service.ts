@@ -8,6 +8,11 @@ export async function getDashboard(teacherProfileId: string) {
   });
   const courseIds = courses.map((c) => c.id);
 
+  const profile = await prisma.teacherProfile.findUnique({
+    where: { id: teacherProfileId },
+    select: { publicDisabled: true, profilePublic: true },
+  });
+
   const now = new Date();
   const thirtyAgo = dayjs(now).subtract(30, "day").toDate();
   const sixtyAgo = dayjs(now).subtract(60, "day").toDate();
@@ -82,6 +87,10 @@ export async function getDashboard(teacherProfileId: string) {
   });
 
   return {
+    moderation: {
+      publicDisabled: profile?.publicDisabled ?? false,
+      profilePublic: profile?.profilePublic ?? true,
+    },
     kpis: {
       totalRevenueCents: courses.length
         ? (await prisma.purchase.aggregate({
