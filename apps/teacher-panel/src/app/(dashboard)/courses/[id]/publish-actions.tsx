@@ -223,7 +223,7 @@ export function CoursePublishActions({
       <ConfirmDialog
         open={confirmKind === "delete"}
         title="Request course deletion?"
-        message="An admin will review your request. If approved, the course will be archived and hidden from new students. Your content stays in the system."
+        message="An admin will review your request. If approved, the course will be archived and hidden from new students. Your content stays in the system if it's already enrolled by students."
         confirmLabel="Send request"
         destructive
         busy={pending}

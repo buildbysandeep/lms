@@ -76,12 +76,12 @@ export default async function StudentLoginPage({
               <span className="font-headline text-xs font-bold uppercase tracking-widest text-primary">
                 Student Portal
               </span>
-              <span className="ghost-border flex items-center gap-2 rounded-full bg-surface-container-high px-3 py-1.5">
+              {/* <span className="ghost-border flex items-center gap-2 rounded-full bg-surface-container-high px-3 py-1.5">
                 <span className="text-[10px] font-bold uppercase tracking-tighter text-on-surface-variant">
                   Demo student
                 </span>
                 <ArrowRight className="h-3 w-3 text-primary" />
-              </span>
+              </span> */}
             </div>
             <h2 className="font-headline text-3xl font-extrabold text-on-surface">Welcome back</h2>
             <p className="mt-2 text-sm text-on-surface-variant">
