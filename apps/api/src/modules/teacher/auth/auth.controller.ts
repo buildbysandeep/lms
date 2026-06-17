@@ -266,3 +266,24 @@ export async function resetPasswordHandler(request: FastifyRequest) {
   await logAudit({ request, action: "teacher.auth.password_reset" });
   return { ok: true as const };
 }
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8).max(200),
+});
+
+export async function changePassword(request: FastifyRequest) {
+  const body = changePasswordSchema.parse(request.body);
+  await authService.changePassword(
+    request.currentUser!.id,
+    body.currentPassword,
+    body.newPassword,
+  );
+  await logAudit({
+    request,
+    action: "teacher.auth.password_changed",
+    actorId: request.currentUser!.id,
+    actorLabel: "teacher",
+  });
+  return { ok: true as const };
+}

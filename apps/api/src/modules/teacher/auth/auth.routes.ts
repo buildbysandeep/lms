@@ -16,4 +16,7 @@ export async function teacherAuthRoutes(app: FastifyInstance) {
   );
   app.post("/forgot-password", (req) => controller.forgotPassword(req));
   app.post("/reset-password", (req) => controller.resetPasswordHandler(req));
+  app.post("/change-password", { onRequest: [app.requireTeacher] }, (req) =>
+    controller.changePassword(req),
+  );
 }

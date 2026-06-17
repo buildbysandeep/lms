@@ -8,6 +8,7 @@ import {
   DollarSign,
   LayoutDashboard,
   Plus,
+  Settings,
   UserCircle,
 } from "lucide-react";
 import { brand } from "@lms/config";
@@ -18,6 +19,7 @@ const NAV = [
   { href: "/courses", label: "My Courses", Icon: BookOpen },
   { href: "/earnings", label: "Earnings", Icon: DollarSign },
   { href: "/profile", label: "Profile", Icon: UserCircle },
+  { href: "/settings", label: "Settings", Icon: Settings },
 ];
 
 export function Sidebar() {

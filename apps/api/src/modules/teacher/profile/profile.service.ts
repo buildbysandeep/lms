@@ -6,6 +6,8 @@ import { allocateUniqueTeacherSlug } from "../../../lib/teacher-slug.js";
 
 export interface ProfileUpdate {
   name?: string;
+  phone?: string | null;
+  location?: string | null;
   headline?: string;
   bio?: string;
   avatarUrl?: string | null;
@@ -115,6 +117,8 @@ export async function updateProfile(userId: string, data: ProfileUpdate) {
 
   const userData: Record<string, unknown> = {};
   if (data.name !== undefined) userData.name = data.name;
+  if (data.phone !== undefined) userData.phone = data.phone;
+  if (data.location !== undefined) userData.location = data.location;
   if (data.bio !== undefined) userData.bio = data.bio;
   if (data.avatarUrl !== undefined) userData.avatarUrl = data.avatarUrl;
 

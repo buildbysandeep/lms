@@ -10,7 +10,6 @@ import {
   Video as YoutubeIcon,
 } from "lucide-react";
 import { ProfileForm } from "./profile-form";
-import { SecuritySection } from "./security-section";
 import { ProfileIntroPreview } from "@/components/media/profile-intro-preview";
 
 export const dynamic = "force-dynamic";
@@ -43,9 +42,6 @@ type Profile = {
     publishedCourses: number;
     totalStudents: number;
     publicRating: number;
-  };
-  security: {
-    twoFactorEnabled: boolean;
   };
 };
 
@@ -156,10 +152,7 @@ export default async function ProfilePage() {
         />
       </aside>
 
-      <div className="space-y-6">
-        <ProfileForm initial={p} />
-        <SecuritySection twoFactorEnabled={p.security.twoFactorEnabled} />
-      </div>
+      <ProfileForm initial={p} />
     </div>
   );
 }

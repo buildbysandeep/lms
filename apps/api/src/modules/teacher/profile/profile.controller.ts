@@ -5,6 +5,8 @@ import { logAudit } from "../../../lib/audit.js";
 
 const updateSchema = z.object({
   name: z.string().min(2).optional(),
+  phone: z.string().max(30).nullable().optional(),
+  location: z.string().max(120).nullable().optional(),
   headline: z.string().max(200).optional(),
   bio: z.string().max(1500).optional(),
   avatarUrl: z.string().url().nullable().optional(),

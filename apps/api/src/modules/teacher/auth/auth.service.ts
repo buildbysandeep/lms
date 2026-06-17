@@ -62,6 +62,16 @@ export async function applyAsTeacher(input: ApplyInput) {
   return user;
 }
 
+export async function changePassword(userId: string, current: string, next: string) {
+  if (next.length < 8) throw badRequest("New password must be at least 8 characters");
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || !user.passwordHash) throw unauthorized();
+  const ok = await bcrypt.compare(current, user.passwordHash);
+  if (!ok) throw badRequest("Current password is incorrect");
+  const passwordHash = await bcrypt.hash(next, 10);
+  await prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+}
+
 export async function validateTeacherCredentials(input: LoginInput) {
   const user = await prisma.user.findUnique({
     where: { email: input.email.toLowerCase() },
