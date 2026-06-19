@@ -4,6 +4,7 @@ import { registerTeacherModules } from "../modules/teacher/index.js";
 import { registerStudentModules } from "../modules/student/index.js";
 import { registerPaymentRoutes } from "../modules/payments/index.js";
 import { publicCertificateRoutes } from "../modules/public/certificates.routes.js";
+import { platformStatusRoutes } from "../modules/public/platform-status.routes.js";
 import { mediaRoutes } from "../modules/media/media.routes.js";
 import { playbackRoutes } from "../modules/media/playback.routes.js";
 import { streamWebhookRoutes } from "../modules/media/webhook.routes.js";
@@ -15,6 +16,7 @@ export async function registerRoutes(app: FastifyInstance) {
   // Per-gateway payment routes (callback + webhook), namespaced by provider.
   await registerPaymentRoutes(app);
   await app.register(publicCertificateRoutes, { prefix: "/api/public" });
+  await app.register(platformStatusRoutes, { prefix: "/api/public" });
   // Authenticated upload lifecycle + public token-gated playback proxy.
   await app.register(mediaRoutes, { prefix: "/api/media" });
   await app.register(playbackRoutes, { prefix: "/api/media" });

@@ -12,3 +12,5 @@ export const notFound = (message = "Not found") => new HttpError(404, message, "
 export const conflict = (message = "Conflict") => new HttpError(409, message, "CONFLICT");
 export const tooManyRequests = (message = "Too many requests") =>
   new HttpError(429, message, "RATE_LIMIT");
+export const serviceUnavailable = (message: string, code = "SERVICE_UNAVAILABLE") =>
+  new HttpError(503, message, code);

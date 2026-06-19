@@ -8,6 +8,7 @@ import { ZodError } from "zod";
 import { env } from "./env.js";
 import { HttpError } from "./lib/errors.js";
 import authPlugin from "./plugins/auth.js";
+import maintenancePlugin from "./plugins/maintenance.js";
 import { registerRoutes } from "./routes/index.js";
 import { redis } from "./lib/redis.js";
 import { prisma } from "./lib/prisma.js";
@@ -133,6 +134,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   await app.register(authPlugin);
+  await app.register(maintenancePlugin);
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {

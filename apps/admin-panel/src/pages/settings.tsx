@@ -42,6 +42,26 @@ type MediaForm = {
   useAvScan: boolean;
 };
 
+function readSetting(
+  grouped: Record<string, unknown>,
+  key: string,
+  fallback: unknown,
+): unknown {
+  const category = key.split(".")[0];
+  const legacyKey = category ? `${category}.${key}` : null;
+  if (grouped[key] !== undefined) return grouped[key];
+  if (legacyKey && grouped[legacyKey] !== undefined) return grouped[legacyKey];
+  return fallback;
+}
+
+function readBool(grouped: Record<string, unknown>, key: string, fallback: boolean): boolean {
+  return Boolean(readSetting(grouped, key, fallback));
+}
+
+function readString(grouped: Record<string, unknown>, key: string, fallback: string): string {
+  return String(readSetting(grouped, key, fallback));
+}
+
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery<SettingsResponse>({
@@ -52,7 +72,9 @@ export function SettingsPage() {
   const save = useMutation({
     mutationFn: async (payload: { category: string; values: Record<string, unknown> }) =>
       (await api.put("/admin/settings", payload)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
+    },
   });
 
   const [general, setGeneral] = useState<GeneralForm>({
@@ -74,18 +96,18 @@ export function SettingsPage() {
     const g = data.settings.general ?? {};
     const s = data.settings.seo ?? {};
     setGeneral({
-      siteName: String(g["general.siteName"] ?? general.siteName),
-      supportEmail: String(g["general.supportEmail"] ?? general.supportEmail),
-      maintenanceMode: Boolean(g["general.maintenanceMode"] ?? general.maintenanceMode),
+      siteName: readString(g, "general.siteName", general.siteName),
+      supportEmail: readString(g, "general.supportEmail", general.supportEmail),
+      maintenanceMode: readBool(g, "general.maintenanceMode", general.maintenanceMode),
     });
     setSeo({
-      titleTemplate: String(s["seo.titleTemplate"] ?? seo.titleTemplate),
-      description: String(s["seo.description"] ?? seo.description),
+      titleTemplate: readString(s, "seo.titleTemplate", seo.titleTemplate),
+      description: readString(s, "seo.description", seo.description),
     });
     const md = data.settings.media ?? {};
     setMedia({
-      useStream: Boolean(md["media.useStream"] ?? false),
-      useAvScan: Boolean(md["media.useAvScan"] ?? false),
+      useStream: readBool(md, "media.useStream", false),
+      useAvScan: readBool(md, "media.useAvScan", false),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
@@ -138,7 +160,8 @@ export function SettingsPage() {
                 <div>
                   <p className="font-semibold">Maintenance mode</p>
                   <p className="text-sm text-on-surface-variant">
-                    Only admin users can reach the platform when enabled.
+                    Blocks student and teacher access when enabled. Only applies in production. Admin panel is
+                    always available.
                   </p>
                 </div>
                 <Switch
@@ -152,14 +175,26 @@ export function SettingsPage() {
                 <Button
                   disabled={save.isPending}
                   onClick={() =>
-                    save.mutate({
-                      category: "general",
-                      values: {
-                        "general.siteName": general.siteName,
-                        "general.supportEmail": general.supportEmail,
-                        "general.maintenanceMode": general.maintenanceMode,
+                    save.mutate(
+                      {
+                        category: "general",
+                        values: {
+                          "general.siteName": general.siteName,
+                          "general.supportEmail": general.supportEmail,
+                          "general.maintenanceMode": general.maintenanceMode,
+                        },
                       },
-                    })
+                      {
+                        onSuccess: () => {
+                          toast.success("General settings saved");
+                          if (general.maintenanceMode) {
+                            toast.info(
+                              "Maintenance mode saved. It will block student and teacher access.",
+                            );
+                          }
+                        },
+                      },
+                    )
                   }
                 >
                   <Save className="h-4 w-4" /> Save general

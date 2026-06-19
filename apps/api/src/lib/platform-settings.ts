@@ -29,7 +29,9 @@ export function invalidatePlatformSettingsCache() {
 
 async function getBool(key: string, fallback: boolean): Promise<BoolFlag> {
   const map = await loadSettings();
-  const v = map[key];
+  const category = key.split(".")[0];
+  const legacyKey = category ? `${category}.${key}` : null;
+  const v = map[key] ?? (legacyKey ? map[legacyKey] : undefined);
   if (typeof v === "boolean") return v;
   if (v === "true") return true;
   if (v === "false") return false;
@@ -44,4 +46,19 @@ export async function isStreamEnabledSetting(): Promise<boolean> {
 /** Whether admins have enabled antivirus scanning of uploads. Default: OFF. */
 export async function isAvScanEnabledSetting(): Promise<boolean> {
   return getBool("media.useAvScan", false);
+}
+
+/** Whether admins have toggled maintenance mode on. Default: OFF. */
+export async function isMaintenanceModeEnabled(): Promise<boolean> {
+  return getBool("general.maintenanceMode", false);
+}
+
+export async function getGeneralSetting(key: string, fallback: string): Promise<string> {
+  const map = await loadSettings();
+  const category = key.split(".")[0];
+  const legacyKey = category ? `${category}.${key}` : null;
+  const v = map[key] ?? (legacyKey ? map[legacyKey] : undefined);
+  if (typeof v === "string") return v;
+  if (v != null) return String(v);
+  return fallback;
 }

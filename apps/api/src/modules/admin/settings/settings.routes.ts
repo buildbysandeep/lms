@@ -4,6 +4,11 @@ import { prisma } from "../../../lib/prisma.js";
 import { logAudit } from "../../../lib/audit.js";
 import { invalidatePlatformSettingsCache } from "../../../lib/platform-settings.js";
 
+function resolveSettingKey(category: string, key: string): string {
+  const prefix = `${category}.`;
+  return key.startsWith(prefix) ? key : `${prefix}${key}`;
+}
+
 export async function settingsRoutes(app: FastifyInstance) {
   app.addHook("onRequest", app.requireAdmin);
 
@@ -25,18 +30,19 @@ export async function settingsRoutes(app: FastifyInstance) {
       })
       .parse(request.body);
 
-    const operations = Object.entries(body.values).map(([key, value]) =>
-      prisma.platformSetting.upsert({
-        where: { key: `${body.category}.${key}` },
+    const operations = Object.entries(body.values).map(([key, value]) => {
+      const settingKey = resolveSettingKey(body.category, key);
+      return prisma.platformSetting.upsert({
+        where: { key: settingKey },
         update: { value: value as never, category: body.category },
         create: {
-          key: `${body.category}.${key}`,
+          key: settingKey,
           category: body.category,
           value: value as never,
-          label: key,
+          label: key.includes(".") ? key.split(".").pop() ?? key : key,
         },
-      }),
-    );
+      });
+    });
 
     await prisma.$transaction(operations);
     invalidatePlatformSettingsCache();
