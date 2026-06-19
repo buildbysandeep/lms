@@ -39,11 +39,15 @@ type Ticket = {
 export default async function HelpCenterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; category?: string }>;
 }) {
   const sp = await searchParams;
   const q = sp.q ?? "";
-  const data = await apiGet<HelpHome>(`/api/student/help${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const category = sp.category ?? "";
+  const qs = new URLSearchParams();
+  if (q) qs.set("q", q);
+  if (category) qs.set("category", category);
+  const data = await apiGet<HelpHome>(`/api/student/help${qs.toString() ? `?${qs.toString()}` : ""}`);
   const session = await getSession();
 
   let tickets: Ticket[] = [];
@@ -85,9 +89,10 @@ export default async function HelpCenterPage({
           <h2 className="font-headline text-2xl font-extrabold">Browse by category</h2>
           <div className="mt-4 grid gap-3 md:grid-cols-3 lg:grid-cols-4">
             {data.categories.map((c) => (
-              <div
+              <Link
                 key={c.name}
-                className="surface-card p-5 transition-colors hover:border-primary/40"
+                href={`/help?category=${encodeURIComponent(c.name)}`}
+                className={`surface-card p-5 transition-colors hover:border-primary/40 ${category === c.name ? "border-primary bg-primary/5" : ""}`}
               >
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <BookOpen className="h-5 w-5" />
@@ -96,7 +101,7 @@ export default async function HelpCenterPage({
                 <p className="text-xs text-on-surface-variant">
                   {c.count} {c.count === 1 ? "article" : "articles"}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
         </section>
@@ -134,7 +139,7 @@ export default async function HelpCenterPage({
       {data.articles.length > 0 && (
         <section>
           <h2 className="font-headline text-2xl font-extrabold">
-            {q ? `Results for "${q}"` : "All articles"}
+            {q ? `Results for "${q}"` : category ? `Articles in "${category}"` : "All articles"}
           </h2>
           <ul className="mt-4 divide-y divide-outline-variant/30 rounded-2xl bg-surface-container-lowest">
             {data.articles.map((a) => (

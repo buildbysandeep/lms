@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Film, Save, Settings as SettingsIcon, Search, ShieldCheck } from "lucide-react";
+import { Film, Save, Settings as SettingsIcon, Search, ShieldCheck, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { brand } from "@lms/config";
 import { api } from "@/lib/api";
@@ -14,11 +14,11 @@ import {
   Input,
   Label,
   Textarea,
-  Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  Switch,
   Skeleton,
 } from "@lms/ui";
 type SettingsResponse = {
@@ -107,7 +107,6 @@ export function SettingsPage() {
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="media">Media</TabsTrigger>
           <TabsTrigger value="seo">SEO</TabsTrigger>
-          <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
         </TabsList>
 
@@ -286,62 +285,37 @@ export function SettingsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="integrations">
-          <Card>
-            <CardContent className="space-y-3 py-6">
-              <IntegrationRow
-                name="Stripe"
-                description="Connected — processing live payouts."
-                status="connected"
-              />
-              <IntegrationRow
-                name="SendGrid"
-                description="Transactional email provider."
-                status="connected"
-              />
-              <IntegrationRow
-                name="Slack"
-                description="Incident and audit alerts channel."
-                status="not_connected"
-              />
-              <IntegrationRow
-                name="Intercom"
-                description="Support chat widget."
-                status="not_connected"
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="security">
           <Card>
-            <CardContent className="space-y-4 py-6">
-              <div className="flex items-center justify-between rounded-lg border border-outline-variant/40 p-4">
-                <div>
-                  <p className="font-semibold">Require 2FA for administrators</p>
-                  <p className="text-sm text-on-surface-variant">
-                    Enforce time-based one-time passwords for all admin logins.
-                  </p>
-                </div>
-                <Switch defaultChecked />
-              </div>
-              <div className="flex items-center justify-between rounded-lg border border-outline-variant/40 p-4">
-                <div>
-                  <p className="font-semibold">Session timeout (15 minutes)</p>
-                  <p className="text-sm text-on-surface-variant">
-                    Idle sessions automatically sign out after 15 minutes.
-                  </p>
-                </div>
-                <Switch defaultChecked />
-              </div>
-              <div className="flex items-center justify-between rounded-lg border border-outline-variant/40 p-4">
-                <div>
-                  <p className="font-semibold">IP allowlist for admin portal</p>
-                  <p className="text-sm text-on-surface-variant">
-                    Restrict admin logins to a curated list of office IPs.
-                  </p>
-                </div>
-                <Switch />
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Lock className="h-4 w-4 text-primary" /> Security configuration
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-0">
+              <div className="rounded-xl border border-outline-variant/40 bg-surface-container-low p-5">
+                <p className="text-sm font-semibold text-on-surface">
+                  Security settings are managed via environment variables
+                </p>
+                <p className="mt-2 text-sm text-on-surface-variant leading-relaxed">
+                  Admin security policies (2FA enforcement, session timeout, IP allowlists, JWT
+                  secrets) are configured at the server level through environment variables in your
+                  deployment configuration. This ensures they cannot be changed without server
+                  access and are never stored in the database.
+                </p>
+                <ul className="mt-4 space-y-2 text-xs text-on-surface-variant font-mono">
+                  {[
+                    "JWT_SECRET — token signing secret",
+                    "ADMIN_2FA_REQUIRED — enforce OTP on every admin login",
+                    "SESSION_TIMEOUT_MINUTES — idle session expiry",
+                    "ADMIN_IP_ALLOWLIST — comma-separated IP ranges",
+                  ].map((v) => (
+                    <li key={v} className="flex items-center gap-2">
+                      <ShieldCheck className="h-3 w-3 shrink-0 text-primary" />
+                      {v}
+                    </li>
+                  ))}
+                </ul>
               </div>
             </CardContent>
           </Card>
@@ -352,27 +326,3 @@ export function SettingsPage() {
 }
 
 export default SettingsPage;
-
-function IntegrationRow({
-  name,
-  description,
-  status,
-}: {
-  name: string;
-  description: string;
-  status: "connected" | "not_connected";
-}) {
-  return (
-    <div className="flex items-center justify-between rounded-lg border border-outline-variant/40 p-4">
-      <div>
-        <p className="font-semibold">{name}</p>
-        <p className="text-sm text-on-surface-variant">{description}</p>
-      </div>
-      {status === "connected" ? (
-        <span className="chip bg-secondary-container text-on-secondary-container">Connected</span>
-      ) : (
-        <Button size="sm" variant="outline">Connect</Button>
-      )}
-    </div>
-  );
-}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Save } from "lucide-react";
+import { BookOpen, Plus, Save, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   Button,
@@ -37,6 +37,7 @@ type CourseDetail = {
     thumbnailUrl: string | null;
     priceCents: number;
     categoryId: string | null;
+    learningOutcomes: string[];
     modules: Module[];
   };
 };
@@ -67,6 +68,7 @@ export function CourseDetailsContent() {
     thumbnailUrl: "",
     categoryId: "",
     priceInr: "0",
+    learningOutcomes: [] as string[],
   });
   const hydratedCourseId = useRef<string | null>(null);
 
@@ -85,6 +87,7 @@ export function CourseDetailsContent() {
       thumbnailUrl: c.thumbnailUrl ?? "",
       categoryId: c.categoryId ?? "",
       priceInr: String(Math.round(c.priceCents / 100)),
+      learningOutcomes: c.learningOutcomes?.length ? [...c.learningOutcomes] : [""],
     });
   }, [data]);
 
@@ -104,6 +107,7 @@ export function CourseDetailsContent() {
           thumbnailUrl: form.thumbnailUrl.trim() || null,
           categoryId: form.categoryId || null,
           priceCents: Math.round(Number(form.priceInr || 0) * 100),
+          learningOutcomes: form.learningOutcomes.map((s) => s.trim()).filter(Boolean).slice(0, 8),
         })
       ).data,
     onSuccess: () => {
@@ -279,6 +283,55 @@ export function CourseDetailsContent() {
               label="Thumbnail"
             />
           </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>What you&apos;ll learn</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={form.learningOutcomes.length >= 8}
+                onClick={() =>
+                  setForm({ ...form, learningOutcomes: [...form.learningOutcomes, ""] })
+                }
+              >
+                <Plus className="mr-1 h-3 w-3" /> Add bullet
+              </Button>
+            </div>
+            {form.learningOutcomes.map((bullet, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <Input
+                  value={bullet}
+                  placeholder="e.g. Build responsive layouts with modern CSS"
+                  onChange={(e) => {
+                    const next = [...form.learningOutcomes];
+                    next[index] = e.target.value;
+                    setForm({ ...form, learningOutcomes: next });
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      learningOutcomes: form.learningOutcomes.filter((_, i) => i !== index),
+                    })
+                  }
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+            {form.learningOutcomes.length === 0 && (
+              <p className="text-sm text-on-surface-variant">
+                No learning outcomes — the student course page hides this section.
+              </p>
+            )}
+          </div>
+
           <div className="flex justify-end">
             <Button onClick={() => save.mutate()} disabled={save.isPending}>
               <Save className="mr-2 h-4 w-4" />

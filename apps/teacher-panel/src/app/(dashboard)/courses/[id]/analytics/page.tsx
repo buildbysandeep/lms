@@ -2,6 +2,7 @@ import { apiGet } from "@/lib/api";
 import { formatCurrency, formatNumber, initials, relativeTime } from "@lms/ui";
 import { DollarSign, Star, TrendingUp, Users } from "lucide-react";
 import { AnalyticsCharts } from "./charts";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,21 @@ export default async function CourseAnalyticsPage({
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-end gap-2">
+        {(["30d", "6m"] as const).map((r) => (
+          <Link
+            key={r}
+            href={`/courses/${id}/analytics?range=${r}`}
+            className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${
+              range === r
+                ? "border-primary bg-primary text-on-primary"
+                : "border-outline-variant/60 bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container"
+            }`}
+          >
+            {r === "30d" ? "30 days" : "6 months"}
+          </Link>
+        ))}
+      </div>
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Kpi
           Icon={DollarSign}

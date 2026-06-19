@@ -58,7 +58,7 @@ type Overview = {
     details: string | null;
     createdAt: string;
   }>;
-  nextMilestone: { enrollmentId: string; courseTitle: string; progressPercent: number } | null;
+  nextMilestone: { enrollmentId: string; courseId: string; courseTitle: string; progressPercent: number } | null;
 };
 
 export default async function DashboardPage() {
@@ -86,7 +86,7 @@ export default async function DashboardPage() {
           </p>
           {data.nextMilestone ? (
             <Link
-              href={`/my-courses`}
+              href={`/learn/${data.nextMilestone.courseId}`}
               className="mt-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-5 py-3 font-headline font-bold backdrop-blur hover:bg-white/25"
             >
               <PlayCircle className="h-4 w-4" />

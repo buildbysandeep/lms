@@ -1,6 +1,7 @@
 import { useState } from "react"; import { useQuery } from "@tanstack/react-query"; import Link from "next/link"; import { Download, Plus, Search, ArrowUpRight } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Input, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatusBadge } from "./students";
-import { formatCurrency, initials } from "@/lib/utils";
+import { exportToCsv, formatCurrency, initials } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
 
 type Teacher = {
   id: string;
@@ -21,7 +22,7 @@ export function TeachersPage() {
   const [sort, setSort] = useState<"earnings" | "activity" | "courses">("earnings");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery<ListResponse<Teacher>>({
+  const { data, isLoading, isError, refetch } = useQuery<ListResponse<Teacher>>({
     queryKey: ["teachers", { search, verification, sort, page }],
     queryFn: async () => {
       const response = await api.get<ListResponse<Teacher>>("/admin/teachers", {
@@ -37,6 +38,8 @@ export function TeachersPage() {
     },
   });
 
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -45,8 +48,22 @@ export function TeachersPage() {
         description="Verified instructors, revenue share agreements and monthly performance."
         actions={
           <>
-            <Button variant="outline" size="sm">
-              <Download className="h-4 w-4" /> Export
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (!data?.items) return;
+                exportToCsv("teachers.csv", data.items.map((t) => ({
+                  Name: t.name,
+                  Email: t.email,
+                  Verification: t.verificationStatus,
+                  Courses: t.courseCount,
+                  "Share %": t.sharePercent,
+                  "Total Earnings": formatCurrency(t.totalEarningsCents),
+                })));
+              }}
+            >
+              <Download className="h-4 w-4" /> Export CSV
             </Button>
             <Button size="sm">
               <Plus className="h-4 w-4" /> Invite Teacher

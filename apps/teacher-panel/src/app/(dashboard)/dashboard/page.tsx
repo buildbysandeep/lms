@@ -117,7 +117,7 @@ export default async function DashboardPage() {
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">Overview</p>
           <h1 className="mt-1 font-headline text-3xl font-extrabold text-on-surface">
-            Welcome back, instructor
+            Welcome back, {session?.user?.name?.split(" ")[0] ?? "instructor"}
           </h1>
           <p className="mt-1 text-sm text-on-surface-variant">
             Here's how your classroom is performing over the last 30 days.

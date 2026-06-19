@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../../../lib/prisma.js";
 import { allocateUniqueTeacherSlug } from "../../../lib/teacher-slug.js";
+import { safeNotifyAdmin } from "../../../lib/admin-notifications.js";
 import { badRequest, conflict, unauthorized } from "../../../lib/errors.js";
 
 export interface LoginInput {
@@ -57,6 +58,14 @@ export async function applyAsTeacher(input: ApplyInput) {
       },
     },
     include: { teacherProfile: true, role: true },
+  });
+
+  safeNotifyAdmin({
+    kind: "TEACHER_APPLICATION",
+    title: "New teacher application",
+    body: `${name} applied to become an instructor`,
+    href: "/teachers",
+    metadata: { userId: user.id, teacherProfileId: user.teacherProfile?.id },
   });
 
   return user;

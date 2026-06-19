@@ -196,6 +196,7 @@ model User {
   authoredNotes    AdminNote[]     @relation("NoteAuthor")
   authoredAnnouncements Announcement[] @relation("AnnouncementAuthor")
   moderatedReviews Review[]        @relation("ReviewModerator")
+  adminNotificationReads AdminNotificationRead[]
 
   @@index([kind])
   @@index([status])
@@ -319,9 +320,16 @@ model TeacherProfile {
 
   stripeConnectAccountId String?
 
+  emailQna          Boolean @default(true)
+  emailEnrollments  Boolean @default(true)
+  emailReviews      Boolean @default(true)
+  emailPayouts      Boolean @default(true)
+  emailMarketing    Boolean @default(false)
+
   courses Course[]
   payouts Payout[]
   notifications TeacherNotification[]
+  homepageSpotlight HomepageInstructorSpotlight?
 
   @@index([verificationStatus])
 }
@@ -450,6 +458,7 @@ model Course {
   totalStudents Int              @default(0)
   avgRating     Float            @default(0)
   totalReviews  Int              @default(0)
+  learningOutcomes String[]      @default([])
 
   instructorId String
   instructor   TeacherProfile @relation(fields: [instructorId], references: [id], onDelete: Cascade)
@@ -475,6 +484,7 @@ model Course {
   qnaThreads    QnAThread[]
   wishlistItems WishlistItem[]
   certificates  Certificate[]
+  homepageHero  HomepageHeroCourse?
 
   @@index([status])
   @@index([categoryId])
@@ -609,6 +619,7 @@ model Review {
   course      Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
   student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   moderatedBy User?          @relation("ReviewModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+  homepageSpotlight HomepageReviewSpotlight?
 
   @@unique([courseId, studentId])
   @@index([courseId])
@@ -1055,4 +1066,74 @@ model MediaAsset {
   @@index([kind])
   @@index([status])
   @@index([streamUid])
+}
+
+// ---------------------------------------------------------------
+// Marketing CMS (homepage curation)
+// ---------------------------------------------------------------
+
+model HomepageHeroCourse {
+  id        String   @id @default(cuid())
+  courseId  String   @unique
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt
+}
+
+model HomepageInstructorSpotlight {
+  id               String         @id @default(cuid())
+  teacherProfileId String         @unique
+  teacher          TeacherProfile @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
+  sortOrder        Int            @default(0)
+
+  @@index([sortOrder])
+}
+
+model HomepageReviewSpotlight {
+  id        String @id @default(cuid())
+  reviewId  String @unique
+  review    Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  sortOrder Int    @default(0)
+
+  @@index([sortOrder])
+}
+
+// ---------------------------------------------------------------
+// Admin notifications (per-admin read state)
+// ---------------------------------------------------------------
+
+enum AdminNotificationKind {
+  REVIEW_SUBMITTED
+  NEW_ENROLLMENT
+  TEACHER_APPLICATION
+  COURSE_PENDING_REVIEW
+  COURSE_DELETION_REQUEST
+  PAYOUT_REQUESTED
+  SUPPORT_TICKET
+  COURSE_FLAGGED
+}
+
+model AdminNotification {
+  id        String                @id @default(cuid())
+  kind      AdminNotificationKind
+  title     String
+  body      String?
+  href      String?
+  metadata  Json?
+  createdAt DateTime              @default(now())
+
+  reads AdminNotificationRead[]
+
+  @@index([createdAt])
+}
+
+model AdminNotificationRead {
+  notificationId String
+  userId         String
+  readAt         DateTime @default(now())
+
+  notification AdminNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@index([userId])
 }

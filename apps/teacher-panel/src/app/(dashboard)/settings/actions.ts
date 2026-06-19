@@ -30,6 +30,18 @@ export async function updateTwoFactorAction(enabled: boolean): Promise<ActionRes
   }
 }
 
+export async function updateNotificationPrefsAction(
+  prefs: Record<string, boolean>,
+): Promise<ActionResult> {
+  try {
+    await apiPatch("/api/teacher/profile/notifications", prefs);
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.message : "Could not update notification preferences" };
+  }
+}
+
 export async function changePasswordAction(formData: FormData): Promise<ActionResult> {
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const newPassword = String(formData.get("newPassword") ?? "");

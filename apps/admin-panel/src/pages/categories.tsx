@@ -1,5 +1,8 @@
-import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { FolderTree, Plus, Pencil, Trash2, Sparkles } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, Button, Input, Label, Textarea, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Skeleton, Badge } from "@lms/ui";
+import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { FolderTree, Plus, Pencil, Trash2, Sparkles } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, Button, Input, Label, Textarea, Switch, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Skeleton, Badge } from "@lms/ui";
 import { StatCard } from "./students";
+import { ErrorScreen } from "@/components/shell/state-screens";
+import { toast } from "sonner";
+import { extractMessage } from "@/lib/api";
 
 type Category = {
   id: string;
@@ -24,6 +27,7 @@ type Form = {
   description: string;
   colorHex: string;
   iconName: string;
+  trending: boolean;
 };
 
 const EMPTY_FORM: Form = {
@@ -31,14 +35,17 @@ const EMPTY_FORM: Form = {
   description: "",
   colorHex: "#2563EB",
   iconName: "category",
+  trending: false,
 };
 
 export function CategoriesPage() {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useQuery<CategoriesResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<CategoriesResponse>({
     queryKey: ["categories"],
     queryFn: async () => (await api.get<CategoriesResponse>("/admin/categories")).data,
   });
+
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
 
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(EMPTY_FORM);
@@ -46,18 +53,21 @@ export function CategoriesPage() {
   const createMutation = useMutation({
     mutationFn: async (payload: Form) =>
       (await api.post("/admin/categories", payload)).data,
-    onSuccess: () => { setOpen(false); setForm(EMPTY_FORM); void queryClient.invalidateQueries({ queryKey: ["categories"] }); },
+    onSuccess: () => { toast.success("Category created"); setOpen(false); setForm(EMPTY_FORM); void queryClient.invalidateQueries({ queryKey: ["categories"] }); },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   const updateMutation = useMutation({
     mutationFn: async (payload: Form) =>
       (await api.patch(`/admin/categories/${payload.id}`, payload)).data,
-    onSuccess: () => { setOpen(false); setForm(EMPTY_FORM); void queryClient.invalidateQueries({ queryKey: ["categories"] }); },
+    onSuccess: () => { toast.success("Category updated"); setOpen(false); setForm(EMPTY_FORM); void queryClient.invalidateQueries({ queryKey: ["categories"] }); },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => (await api.delete(`/admin/categories/${id}`)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["categories"] }),
+    onSuccess: () => { toast.success("Category deleted"); void queryClient.invalidateQueries({ queryKey: ["categories"] }); },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   return (
@@ -107,6 +117,16 @@ export function CategoriesPage() {
                       onChange={(e) => setForm((f) => ({ ...f, iconName: e.target.value }))}
                     />
                   </div>
+                </div>
+                <div className="flex items-center justify-between rounded-lg border border-outline-variant/40 p-3">
+                  <div>
+                    <p className="text-sm font-semibold">Trending</p>
+                    <p className="text-xs text-on-surface-variant">Show in trending section</p>
+                  </div>
+                  <Switch
+                    checked={form.trending}
+                    onCheckedChange={(checked) => setForm((f) => ({ ...f, trending: Boolean(checked) }))}
+                  />
                 </div>
               </div>
               <DialogFooter>
@@ -199,6 +219,7 @@ export function CategoriesPage() {
                           description: cat.description ?? "",
                           colorHex: cat.colorHex ?? "#2563EB",
                           iconName: cat.iconName ?? "",
+                          trending: cat.trending,
                         });
                         setOpen(true);
                       }}

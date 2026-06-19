@@ -20,6 +20,20 @@ type MarketingApiResponse = {
     averageRating: number;
     expertCount: number;
   };
+  heroCourse: {
+    id: string;
+    slug: string;
+    title: string;
+    subtitle: string | null;
+    thumbnailUrl: string | null;
+    priceCents: number;
+    avgRating: number;
+    totalStudents: number;
+    totalHours: number;
+    level: string | null;
+    instructor: { name: string; avatarUrl: string | null } | null;
+    category: { name: string } | null;
+  } | null;
   categories: Array<{
     id: string;
     name: string;
@@ -68,6 +82,7 @@ type MarketingData = {
     totalExperts: number;
     averageRating: number;
   };
+  heroCourse: MarketingApiResponse["heroCourse"];
   categories: Array<{
     id: string;
     name: string;
@@ -125,6 +140,7 @@ export default async function MarketingHome() {
           totalExperts: Number(data.stats.expertCount ?? 0),
           averageRating: Number(data.stats.averageRating ?? 0),
         },
+        heroCourse: data.heroCourse,
         categories: data.categories.map((category, index) => ({
           id: category.id,
           name: category.name,
@@ -166,6 +182,7 @@ export default async function MarketingHome() {
       }
     : {
         stats: { totalCourses: 0, totalStudents: 0, totalExperts: 0, averageRating: 0 },
+        heroCourse: null,
         categories: [],
         featuredCourses: [],
         testimonials: [],
@@ -228,34 +245,75 @@ export default async function MarketingHome() {
           </div>
 
           <div className="relative flex items-center justify-center">
-            <div className="ghost-border relative w-full max-w-md rounded-3xl bg-surface-container-lowest p-6 shadow-2xl">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="soul-gradient h-12 w-12 rounded-xl" />
-                <div>
-                  <p className="font-headline text-sm font-bold">Today's Learning</p>
-                  <p className="text-xs text-on-surface-variant">Pick up where you left off</p>
-                </div>
-              </div>
-              <div className="overflow-hidden rounded-2xl bg-surface-container-low p-4">
+            {d.heroCourse ? (
+              <Link
+                href={`/courses/${d.heroCourse.slug}`}
+                className="ghost-border group relative w-full max-w-md overflow-hidden rounded-3xl bg-surface-container-lowest shadow-2xl transition hover:-translate-y-1"
+              >
                 <div
-                  className="mb-3 aspect-video rounded-xl bg-cover bg-center"
+                  className="aspect-video w-full bg-cover bg-center"
                   style={{
-                    backgroundImage:
-                      "url(https://images.unsplash.com/photo-1559028012-481c04fa702d?w=1280&q=80)",
+                    backgroundImage: d.heroCourse.thumbnailUrl
+                      ? `url(${d.heroCourse.thumbnailUrl})`
+                      : "linear-gradient(135deg, #004ac6, #2563eb)",
                   }}
                 />
-                <p className="font-headline text-base font-bold text-on-surface">
-                  Advanced Digital Composition
-                </p>
-                <p className="mb-3 text-xs text-on-surface-variant">Module 3 · Layering & Depth</p>
-                <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-surface-container-high">
-                  <div className="h-full w-3/4 rounded-full bg-primary" />
+                <div className="p-6">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
+                    {d.heroCourse.category?.name ?? "Featured course"}
+                  </p>
+                  <h2 className="mt-2 font-headline text-xl font-extrabold leading-tight text-on-surface group-hover:text-primary">
+                    {d.heroCourse.title}
+                  </h2>
+                  <p className="mt-2 line-clamp-2 text-sm text-on-surface-variant">
+                    {d.heroCourse.subtitle ?? "Start learning with our top pick from the catalog."}
+                  </p>
+                  <div className="mt-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm">
+                      <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                      <span className="font-bold">{d.heroCourse.avgRating.toFixed(1)}</span>
+                      <span className="text-on-surface-variant">
+                        · {d.heroCourse.instructor?.name ?? "Expert instructor"}
+                      </span>
+                    </div>
+                    <span className="font-headline font-bold text-on-surface">
+                      {d.heroCourse.priceCents === 0
+                        ? "Free"
+                        : `₹${(d.heroCourse.priceCents / 100).toLocaleString("en-IN")}`}
+                    </span>
+                  </div>
+                  <span className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary">
+                    View course <ArrowRight className="h-4 w-4" />
+                  </span>
                 </div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-on-surface-variant">
-                  75% complete
-                </p>
+              </Link>
+            ) : (
+            <div className="ghost-border relative w-full max-w-md rounded-3xl bg-surface-container-lowest p-6 shadow-2xl">
+              <div className="mb-5 flex items-center gap-3">
+                <div className="soul-gradient flex h-12 w-12 items-center justify-center rounded-xl">
+                  <TrendingUp className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <p className="font-headline text-sm font-bold">Platform highlights</p>
+                  <p className="text-xs text-on-surface-variant">Live platform stats</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { label: "Courses available", value: d.stats.totalCourses.toLocaleString(), Icon: BookOpen },
+                  { label: "Active learners", value: d.stats.totalStudents.toLocaleString(), Icon: Users },
+                  { label: "Expert instructors", value: d.stats.totalExperts.toLocaleString(), Icon: GraduationCap },
+                  { label: "Average rating", value: d.stats.averageRating > 0 ? d.stats.averageRating.toFixed(1) + " ★" : "—", Icon: Star },
+                ].map((s) => (
+                  <div key={s.label} className="rounded-xl bg-surface-container-low p-4">
+                    <s.Icon className="mb-2 h-4 w-4 text-primary" />
+                    <p className="font-headline text-xl font-extrabold text-on-surface">{s.value}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-on-surface-variant">{s.label}</p>
+                  </div>
+                ))}
               </div>
             </div>
+            )}
           </div>
         </div>
       </section>

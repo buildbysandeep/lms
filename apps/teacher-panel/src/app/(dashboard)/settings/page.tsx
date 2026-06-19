@@ -18,6 +18,14 @@ type SettingsData = {
   };
 };
 
+type NotifPrefs = {
+  emailQna: boolean;
+  emailEnrollments: boolean;
+  emailReviews: boolean;
+  emailPayouts: boolean;
+  emailMarketing: boolean;
+};
+
 const TABS = [
   { id: "account", label: "Account", Icon: UserIcon },
   { id: "security", label: "Security", Icon: Shield },
@@ -31,7 +39,12 @@ export default async function SettingsPage({
 }) {
   const sp = await searchParams;
   const tab = (TABS.find((t) => t.id === sp.tab)?.id ?? "account") as (typeof TABS)[number]["id"];
-  const data = await apiGet<SettingsData>("/api/teacher/profile/");
+  const [data, notifPrefs] = await Promise.all([
+    apiGet<SettingsData>("/api/teacher/profile/"),
+    apiGet<NotifPrefs>("/api/teacher/profile/notifications").catch(
+      () => ({ emailQna: true, emailEnrollments: true, emailReviews: true, emailPayouts: true, emailMarketing: false }),
+    ),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -72,7 +85,7 @@ export default async function SettingsPage({
           />
         )}
         {tab === "security" && <SecuritySection twoFactorEnabled={data.security.twoFactorEnabled} />}
-        {tab === "notifications" && <NotificationsSection />}
+        {tab === "notifications" && <NotificationsSection prefs={notifPrefs} />}
       </div>
     </div>
   );

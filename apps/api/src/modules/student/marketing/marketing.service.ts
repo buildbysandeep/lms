@@ -5,14 +5,91 @@ import {
   publishedCourseFromListedInstructorWhere,
 } from "../../../lib/public-teacher.js";
 
+function mapFeaturedCourse(course: {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  thumbnailUrl: string | null;
+  priceCents: number;
+  avgRating: number;
+  totalStudents: number;
+  totalHours: number;
+  level: string;
+  isBestseller: boolean;
+  category: { name: string; slug: string } | null;
+  instructor: { user: { name: string; avatarUrl: string | null } };
+}) {
+  return {
+    id: course.id,
+    slug: course.slug,
+    title: course.title,
+    subtitle: course.subtitle,
+    thumbnailUrl: course.thumbnailUrl,
+    priceCents: course.priceCents,
+    avgRating: course.avgRating,
+    totalStudents: course.totalStudents,
+    totalHours: course.totalHours,
+    level: course.level,
+    isBestseller: course.isBestseller,
+    category: course.category ? { name: course.category.name, slug: course.category.slug } : null,
+    instructor: {
+      name: course.instructor.user.name,
+      avatarUrl: course.instructor.user.avatarUrl,
+    },
+  };
+}
+
 export async function getMarketingHome() {
-  const [courseCount, studentCount, categories, featured, testimonials, instructors] = await Promise.all([
+  const [
+    courseCount,
+    studentCount,
+    categories,
+    heroRow,
+    spotlightInstructors,
+    spotlightReviews,
+    autoFeatured,
+    autoTestimonials,
+    autoInstructors,
+  ] = await Promise.all([
     prisma.course.count({ where: publishedCourseFromListedInstructorWhere }),
     prisma.user.count({ where: { kind: "STUDENT" } }),
     prisma.category.findMany({
       take: 6,
       include: {
         _count: { select: { courses: { where: publishedCourseFromListedInstructorWhere } } },
+      },
+    }),
+    prisma.homepageHeroCourse.findFirst({
+      include: {
+        course: {
+          include: {
+            category: true,
+            instructor: { include: { user: { select: { name: true, avatarUrl: true } } } },
+          },
+        },
+      },
+    }),
+    prisma.homepageInstructorSpotlight.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: {
+        teacher: {
+          include: {
+            user: { select: { name: true, avatarUrl: true } },
+            _count: { select: { courses: { where: publishedCourseFromListedInstructorWhere } } },
+          },
+        },
+      },
+    }),
+    prisma.homepageReviewSpotlight.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: {
+        review: {
+          include: {
+            student: { include: { user: { select: { name: true, avatarUrl: true } } } },
+            course: { select: { title: true } },
+          },
+        },
       },
     }),
     prisma.course.findMany({
@@ -24,7 +101,7 @@ export async function getMarketingHome() {
       take: 6,
     }),
     prisma.review.findMany({
-      where: { comment: { not: null }, rating: { gte: 4 } },
+      where: { status: "APPROVED", comment: { not: null }, rating: { gte: 4 } },
       orderBy: { helpfulCount: "desc" },
       take: 3,
       include: {
@@ -43,13 +120,27 @@ export async function getMarketingHome() {
     }),
   ]);
 
+  const instructorsSource =
+    spotlightInstructors.length > 0 ? spotlightInstructors.map((row) => row.teacher) : autoInstructors;
+
+  const testimonialsSource =
+    spotlightReviews.length > 0
+      ? spotlightReviews.map((row) => row.review)
+      : autoTestimonials;
+
+  const heroCourse =
+    heroRow?.course && heroRow.course.status === "PUBLISHED"
+      ? mapFeaturedCourse(heroRow.course)
+      : null;
+
   return {
     stats: {
       trustedBy: studentCount,
       courseCount,
       averageRating: 4.9,
-      expertCount: instructors.length > 0 ? 500 : 0,
+      expertCount: instructorsSource.length > 0 ? 500 : 0,
     },
+    heroCourse,
     categories: categories.map((c) => ({
       id: c.id,
       name: c.name,
@@ -58,25 +149,8 @@ export async function getMarketingHome() {
       trending: c.trending,
       courseCount: c._count.courses,
     })),
-    featured: featured.map((course) => ({
-      id: course.id,
-      slug: course.slug,
-      title: course.title,
-      subtitle: course.subtitle,
-      thumbnailUrl: course.thumbnailUrl,
-      priceCents: course.priceCents,
-      avgRating: course.avgRating,
-      totalStudents: course.totalStudents,
-      totalHours: course.totalHours,
-      level: course.level,
-      isBestseller: course.isBestseller,
-      category: course.category ? { name: course.category.name, slug: course.category.slug } : null,
-      instructor: {
-        name: course.instructor.user.name,
-        avatarUrl: course.instructor.user.avatarUrl,
-      },
-    })),
-    testimonials: testimonials.map((r) => ({
+    featured: autoFeatured.map(mapFeaturedCourse),
+    testimonials: testimonialsSource.map((r) => ({
       id: r.id,
       rating: r.rating,
       comment: r.comment,
@@ -85,7 +159,7 @@ export async function getMarketingHome() {
       studentAvatar: r.student.user.avatarUrl,
     })),
     instructors: await Promise.all(
-      instructors.map(async (t) => ({
+      instructorsSource.map(async (t) => ({
         id: t.id,
         slug: t.slug ?? (await ensureTeacherSlug(t.id, t.user.name)),
         name: t.user.name,

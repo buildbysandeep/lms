@@ -8,4 +8,6 @@ export async function teacherProfileRoutes(app: FastifyInstance) {
   app.get("/intro-video/preview", (req) => controller.getIntroVideoPreview(req));
   app.post("/intro-video", (req) => controller.attachIntroVideo(req));
   app.patch("/security", (req) => controller.updateSecurity(req));
+  app.get("/notifications", (req) => controller.getNotificationPrefs(req));
+  app.patch("/notifications", (req) => controller.updateNotificationPrefs(req));
 }

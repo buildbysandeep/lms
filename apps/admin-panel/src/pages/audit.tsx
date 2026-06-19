@@ -1,6 +1,7 @@
 import { useState } from "react"; import { useQuery } from "@tanstack/react-query"; import { FileClock, Search, Download } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Input, Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Avatar, AvatarFallback, AvatarImage, Badge, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination } from "./students";
-import { initials, relativeTime } from "@/lib/utils";
+import { exportToCsv, initials, relativeTime } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
 
 type AuditLog = {
   id: string;
@@ -21,7 +22,7 @@ export function AuditPage() {
   const [actor, setActor] = useState<"all" | "admins" | "users">("all");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery<ListResponse<AuditLog>>({
+  const { data, isLoading, isError, refetch } = useQuery<ListResponse<AuditLog>>({
     queryKey: ["audit", { search, actor, page }],
     queryFn: async () =>
       (
@@ -36,6 +37,8 @@ export function AuditPage() {
       ).data,
   });
 
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -43,7 +46,21 @@ export function AuditPage() {
         title="Audit Logs"
         description="Immutable trail of privileged admin events and system changes."
         actions={
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (!data?.items) return;
+              exportToCsv("audit-log.csv", data.items.map((a) => ({
+                Date: new Date(a.createdAt).toISOString(),
+                Action: a.action,
+                Actor: a.actor?.name ?? "System",
+                "Target Type": a.targetType ?? "",
+                "Target Name": a.targetName ?? "",
+                IP: a.ipAddress ?? "",
+              })));
+            }}
+          >
             <Download className="h-4 w-4" /> Export .csv
           </Button>
         }

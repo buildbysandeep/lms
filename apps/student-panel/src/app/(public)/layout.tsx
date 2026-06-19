@@ -117,6 +117,10 @@ export default async function PublicLayout({ children }: { children: React.React
             <div>
               <h4 className="mb-2 font-headline text-sm font-bold text-on-surface">Company</h4>
               <p>{brand.copyright.line(new Date().getFullYear())}</p>
+              <ul className="mt-2 space-y-1">
+                <li><Link href="/terms" className="hover:text-primary">Terms of Service</Link></li>
+                <li><Link href="/privacy" className="hover:text-primary">Privacy Policy</Link></li>
+              </ul>
             </div>
           </div>
         </div>

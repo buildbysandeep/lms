@@ -12,6 +12,7 @@ type CreateCoursePayload = {
   thumbnailUrl?: string | null;
   priceCents?: number;
   tagLine?: string | null;
+  learningOutcomes?: string[];
 };
 
 export async function createCourseAction(payload: CreateCoursePayload) {

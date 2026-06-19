@@ -1,5 +1,6 @@
 import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
+import { safeNotifyAdmin } from "../../../lib/admin-notifications.js";
 
 export async function getHelpHome(q?: string) {
   const where = q
@@ -63,7 +64,7 @@ export async function submitTicket(
   studentId: string,
   input: { subject: string; body: string; category?: string },
 ) {
-  return prisma.supportTicket.create({
+  const ticket = await prisma.supportTicket.create({
     data: {
       studentId,
       subject: input.subject,
@@ -72,6 +73,14 @@ export async function submitTicket(
       status: "OPEN",
     },
   });
+  safeNotifyAdmin({
+    kind: "SUPPORT_TICKET",
+    title: "New support ticket",
+    body: input.subject,
+    href: "/students",
+    metadata: { ticketId: ticket.id, studentId },
+  });
+  return ticket;
 }
 
 export async function listTickets(studentId: string) {

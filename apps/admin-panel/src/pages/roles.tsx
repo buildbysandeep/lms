@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { Key, ShieldCheck, Users, Save, Plus } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Checkbox, Skeleton, Input, Label, Textarea, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Badge } from "@lms/ui";
 import { cn } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
+import { toast } from "sonner";
+import { extractMessage } from "@/lib/api";
 
 type Role = {
   id: string;
@@ -25,10 +28,12 @@ type RolesResponse = { roles: Role[]; permissions: Permission[] };
 
 export function RolesPage() {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useQuery<RolesResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<RolesResponse>({
     queryKey: ["roles"],
     queryFn: async () => (await api.get<RolesResponse>("/admin/roles")).data,
   });
+
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
 
   const [dirty, setDirty] = useState<Record<string, Set<string>>>({});
   const [creating, setCreating] = useState(false);
@@ -68,17 +73,22 @@ export function RolesPage() {
 
   async function saveAll() {
     if (!data) return;
-    for (const role of data.roles) {
-      const permissions = dirty[role.id];
-      if (!permissions) continue;
-      const current = new Set(role.permissionKeys);
-      if (
-        permissions.size === current.size &&
-        role.permissionKeys.every((k) => permissions.has(k))
-      ) continue;
-      await update.mutateAsync({ id: role.id, permissionKeys: Array.from(permissions) });
+    try {
+      for (const role of data.roles) {
+        const permissions = dirty[role.id];
+        if (!permissions) continue;
+        const current = new Set(role.permissionKeys);
+        if (
+          permissions.size === current.size &&
+          role.permissionKeys.every((k) => permissions.has(k))
+        ) continue;
+        await update.mutateAsync({ id: role.id, permissionKeys: Array.from(permissions) });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["roles"] });
+      toast.success("Permissions saved");
+    } catch (err) {
+      toast.error(extractMessage(err));
     }
-    void queryClient.invalidateQueries({ queryKey: ["roles"] });
   }
 
   if (isLoading || !data) return <Skeleton className="h-96 w-full" />;

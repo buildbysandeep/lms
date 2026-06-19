@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"; import Link from "next/link"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { useRouter } from "next/router"; import {   BookOpen, Flag, Search, Star, Sparkles, EyeOff, Eye, Pencil, Archive, Download, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Avatar, AvatarFallback, AvatarImage, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatCard, StatusBadge } from "./students";
 import { initials } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
 
 type CourseRow = {
   id: string;
@@ -33,7 +34,7 @@ export function CoursesPage() {
   const [compliance, setCompliance] = useState("all");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery<CoursesResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<CoursesResponse>({
     queryKey: ["courses", { search, status, compliance, page }],
     queryFn: async () =>
       (
@@ -48,6 +49,8 @@ export function CoursesPage() {
         })
       ).data,
   });
+
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
 
   const setStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) =>

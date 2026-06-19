@@ -1,6 +1,9 @@
 import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   Wallet, Clock, CheckCircle2, AlertTriangle, Search, PlayCircle, XCircle, } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton } from "@lms/ui";
 import { Pagination, StatCard, StatusBadge } from "./students";
 import { formatCurrency, initials, relativeTime } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
+import { toast } from "sonner";
+import { extractMessage } from "@/lib/api";
 
 type Payout = {
   id: string;
@@ -28,7 +31,7 @@ export function PayoutsPage() {
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery<PayoutsResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<PayoutsResponse>({
     queryKey: ["payouts", { search, status, page }],
     queryFn: async () =>
       (
@@ -43,17 +46,22 @@ export function PayoutsPage() {
       ).data,
   });
 
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
+
   const approve = useMutation({
     mutationFn: async (id: string) => (await api.post(`/admin/payouts/${id}/approve`)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["payouts"] }),
+    onSuccess: () => { toast.success("Payout approved"); void queryClient.invalidateQueries({ queryKey: ["payouts"] }); },
+    onError: (err) => toast.error(extractMessage(err)),
   });
   const markPaid = useMutation({
     mutationFn: async (id: string) => (await api.post(`/admin/payouts/${id}/mark-paid`)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["payouts"] }),
+    onSuccess: () => { toast.success("Payout marked as paid"); void queryClient.invalidateQueries({ queryKey: ["payouts"] }); },
+    onError: (err) => toast.error(extractMessage(err)),
   });
   const reject = useMutation({
     mutationFn: async (id: string) => (await api.post(`/admin/payouts/${id}/reject`)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["payouts"] }),
+    onSuccess: () => { toast.success("Payout rejected"); void queryClient.invalidateQueries({ queryKey: ["payouts"] }); },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   return (

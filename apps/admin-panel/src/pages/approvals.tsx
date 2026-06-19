@@ -1,6 +1,9 @@
 import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import {   Clock, CheckCircle2, XCircle, Eye, ClipboardList, AlertTriangle, Trash2, } from "lucide-react"; import Link from "next/link"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Badge, Avatar, AvatarFallback, AvatarImage, Table, TBody, TD, TH, THead, TR, Skeleton, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription, Textarea } from "@lms/ui";
 import { StatCard } from "./students";
 import { initials, relativeTime } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
+import { toast } from "sonner";
+import { extractMessage } from "@/lib/api";
 
 type ApprovalCourse = {
   id: string;
@@ -35,11 +38,13 @@ export function ApprovalsPage() {
   const [rejectingDeletionId, setRejectingDeletionId] = useState<string | null>(null);
   const [deletionReason, setDeletionReason] = useState("");
 
-  const { data, isLoading } = useQuery<ApprovalsResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<ApprovalsResponse>({
     queryKey: ["approvals"],
     queryFn: async () =>
       (await api.get<ApprovalsResponse>("/admin/approvals", { params: { pageSize: 25 } })).data,
   });
+
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
 
   const { data: deletions, isLoading: deletionsLoading } = useQuery<ListResponse<DeletionRequest>>({
     queryKey: ["approvals-deletions"],
@@ -50,36 +55,43 @@ export function ApprovalsPage() {
 
   const approve = useMutation({
     mutationFn: async (id: string) => (await api.post(`/admin/approvals/${id}/approve`)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approvals"] }),
+    onSuccess: () => { toast.success("Course approved"); void queryClient.invalidateQueries({ queryKey: ["approvals"] }); },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   const reject = useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) =>
       (await api.post(`/admin/approvals/${id}/reject`, { reason })).data,
     onSuccess: () => {
+      toast.success("Course rejected");
       setRejectingId(null);
       setReason("");
       void queryClient.invalidateQueries({ queryKey: ["approvals"] });
     },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   const approveDeletion = useMutation({
     mutationFn: async (id: string) => (await api.post(`/admin/approvals/deletions/${id}/approve`)).data,
     onSuccess: () => {
+      toast.success("Deletion approved");
       void queryClient.invalidateQueries({ queryKey: ["approvals-deletions"] });
       void queryClient.invalidateQueries({ queryKey: ["courses"] });
     },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   const rejectDeletion = useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) =>
       (await api.post(`/admin/approvals/deletions/${id}/reject`, { reason })).data,
     onSuccess: () => {
+      toast.success("Deletion rejected");
       setRejectingDeletionId(null);
       setDeletionReason("");
       void queryClient.invalidateQueries({ queryKey: ["approvals-deletions"] });
       void queryClient.invalidateQueries({ queryKey: ["courses"] });
     },
+    onError: (err) => toast.error(extractMessage(err)),
   });
 
   return (
@@ -188,8 +200,10 @@ export function ApprovalsPage() {
                     </TD>
                     <TD className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <Button size="sm" variant="ghost">
-                          <Eye className="h-4 w-4" /> Preview
+                        <Button size="sm" variant="ghost" asChild>
+                          <Link href={`/courses/${course.id}`}>
+                            <Eye className="h-4 w-4" /> Preview
+                          </Link>
                         </Button>
                         <Button
                           size="sm"

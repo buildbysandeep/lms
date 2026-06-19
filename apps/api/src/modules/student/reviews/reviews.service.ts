@@ -3,6 +3,7 @@ import { badRequest, notFound } from "../../../lib/errors.js";
 import { requireEnrollment } from "../shared/enrollment-access.service.js";
 import { syncCourseReviewStats } from "../../../lib/review-stats.js";
 import { safeNotifyTeacher, notifyTeacherForCourse } from "../../../lib/teacher-notifications.js";
+import { safeNotifyAdmin } from "../../../lib/admin-notifications.js";
 
 async function requireCompletedEnrollment(studentId: string, courseId: string) {
   const enrollment = await requireEnrollment(studentId, courseId);
@@ -51,6 +52,13 @@ export async function upsert(
       body: `A student left a ${input.rating}-star review on ${course.title}`,
       href: `/courses/${input.courseId}/reviews`,
       metadata: { courseId: input.courseId, reviewId: review.id, rating: input.rating },
+    });
+    safeNotifyAdmin({
+      kind: "REVIEW_SUBMITTED",
+      title: "New review pending moderation",
+      body: `A student submitted a ${input.rating}-star review on ${course.title}`,
+      href: `/courses/${input.courseId}/reviews?status=PENDING`,
+      metadata: { courseId: input.courseId, reviewId: review.id },
     });
   }
 

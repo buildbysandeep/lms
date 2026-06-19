@@ -16,7 +16,10 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
     const refundRate = enrolments === 0 ? 0 : (refundCount / enrolments) * 100;
 
-    const pendingApprovals = await prisma.course.count({ where: { status: "PENDING_REVIEW" } });
+    const [pendingApprovals, pendingPayouts] = await Promise.all([
+      prisma.course.count({ where: { status: "PENDING_REVIEW" } }),
+      prisma.payout.count({ where: { status: "PENDING" } }),
+    ]);
     const oldestApproval = await prisma.course.findFirst({
       where: { status: "PENDING_REVIEW" },
       orderBy: { submittedAt: "asc" },
@@ -52,6 +55,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       },
       alerts: {
         pendingApprovals,
+        pendingPayouts,
         oldestApprovalAt: oldestApproval?.submittedAt ?? null,
         systemHealth: 94,
       },

@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { prisma } from "../../../lib/prisma.js";
 import { badRequest, notFound } from "../../../lib/errors.js";
 import { env } from "../../../env.js";
+import { safeNotifyAdmin } from "../../../lib/admin-notifications.js";
 
 export async function getOverview(teacherProfileId: string, range: "1m" | "6m" | "1y" = "1m") {
   const tp = await prisma.teacherProfile.findUnique({ where: { id: teacherProfileId } });
@@ -159,6 +160,13 @@ export async function requestPayout(teacherProfileId: string, amountCents: numbe
       availableBalanceCents: { decrement: amountCents },
       pendingBalanceCents: { increment: amountCents },
     },
+  });
+  safeNotifyAdmin({
+    kind: "PAYOUT_REQUESTED",
+    title: "Payout requested",
+    body: `A teacher requested a payout of ₹${(amountCents / 100).toFixed(0)}`,
+    href: "/payouts",
+    metadata: { payoutId: payout.id, teacherProfileId, amountCents },
   });
   return payout;
 }

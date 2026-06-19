@@ -9,8 +9,8 @@ import {
   ShieldCheck,
   BookOpen,
   FolderTree,
-  Wallet,
   Megaphone,
+  Wallet,
   FileClock,
   Settings,
   Key,
@@ -44,6 +44,7 @@ const NAV_SECTIONS: Array<{
       { to: "/approvals", label: "Course Approvals", icon: ShieldCheck },
       { to: "/courses", label: "Courses", icon: BookOpen },
       { to: "/categories", label: "Categories", icon: FolderTree },
+      { to: "/marketing", label: "Marketing", icon: Megaphone },
     ],
   },
   {
@@ -96,7 +97,7 @@ export function Sidebar() {
                 className={
                   cn(
                     "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                    router.pathname === item.to
+                    (item.to === "/dashboard" ? router.pathname === item.to : router.pathname.startsWith(item.to))
                       ? "bg-primary-fixed text-on-primary-fixed-variant"
                       : "text-on-surface-variant hover:bg-surface-container-low",
                   )

@@ -204,6 +204,7 @@ export interface CreateBasicsInput {
   thumbnailUrl?: string | null;
   priceCents?: number;
   tagLine?: string | null;
+  learningOutcomes?: string[];
 }
 
 export async function createCourse(teacherProfileId: string, input: CreateBasicsInput) {
@@ -249,6 +250,12 @@ export async function updateBasics(
   input: UpdateBasicsInput,
 ) {
   await assertCourseOwnership(courseId, teacherProfileId);
+
+  const learningOutcomes =
+    input.learningOutcomes !== undefined
+      ? input.learningOutcomes.filter((item) => item.trim().length > 0).slice(0, 8)
+      : undefined;
+
   return prisma.course.update({
     where: { id: courseId },
     data: {
@@ -259,6 +266,7 @@ export async function updateBasics(
       ...(input.thumbnailUrl !== undefined && { thumbnailUrl: input.thumbnailUrl }),
       ...(input.priceCents !== undefined && { priceCents: input.priceCents }),
       ...(input.tagLine !== undefined && { tagLine: input.tagLine }),
+      ...(learningOutcomes !== undefined && { learningOutcomes }),
       ...(input.editorStep !== undefined && { editorStep: input.editorStep }),
       lastContentEditAt: new Date(),
     },

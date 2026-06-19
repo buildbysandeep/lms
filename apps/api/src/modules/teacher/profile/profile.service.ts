@@ -243,3 +243,41 @@ export async function attachIntroVideo(userId: string, assetId: string) {
 
   return getIntroVideoPreview(userId);
 }
+
+export async function getNotificationPrefs(userId: string) {
+  const profile = await prisma.teacherProfile.findUnique({
+    where: { userId },
+    select: {
+      emailQna: true,
+      emailEnrollments: true,
+      emailReviews: true,
+      emailPayouts: true,
+      emailMarketing: true,
+    },
+  });
+  if (!profile) throw notFound("Teacher profile not found");
+  return profile;
+}
+
+export async function updateNotificationPrefs(
+  userId: string,
+  data: {
+    emailQna?: boolean;
+    emailEnrollments?: boolean;
+    emailReviews?: boolean;
+    emailPayouts?: boolean;
+    emailMarketing?: boolean;
+  },
+) {
+  return prisma.teacherProfile.update({
+    where: { userId },
+    data,
+    select: {
+      emailQna: true,
+      emailEnrollments: true,
+      emailReviews: true,
+      emailPayouts: true,
+      emailMarketing: true,
+    },
+  });
+}

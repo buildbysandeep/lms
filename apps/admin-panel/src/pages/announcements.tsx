@@ -1,6 +1,7 @@
 import { useState } from "react"; import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"; import { Megaphone, Trash2, Plus, Pencil, Send, Eye, MousePointerClick } from "lucide-react"; import { api, type ListResponse } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, Button, Input, Label, Textarea, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, Badge } from "@lms/ui";
 import { Pagination, StatCard, StatusBadge } from "./students";
 import { relativeTime } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
 
 type Announcement = {
   id: string;
@@ -46,7 +47,7 @@ export function AnnouncementsPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(EMPTY_FORM);
 
-  const { data, isLoading } = useQuery<AnnouncementsResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<AnnouncementsResponse>({
     queryKey: ["announcements", { status, page }],
     queryFn: async () =>
       (
@@ -81,6 +82,8 @@ export function AnnouncementsPage() {
     mutationFn: async (id: string) => (await api.delete(`/admin/announcements/${id}`)).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["announcements"] }),
   });
+
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
 
   return (
     <div className="space-y-6">

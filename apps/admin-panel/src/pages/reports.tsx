@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"; import {   Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip as ReTooltip, XAxis, YAxis, } from "recharts"; import { Download, TrendingUp, Sparkles, UserPlus, Target } from "lucide-react"; import { api } from "@/lib/api"; import { PageHeader } from "@/components/shell/page-header"; import { Card, CardContent, CardHeader, CardTitle, Button, Skeleton, Avatar, AvatarFallback, AvatarImage } from "@lms/ui";
 import { formatCurrency, initials } from "@/lib/utils";
 import { StatCard } from "./students";
+import { ErrorScreen } from "@/components/shell/state-screens";
 
 type ReportsData = {
   revenue: {
@@ -23,10 +24,12 @@ type ReportsData = {
 const TIER_COLORS = ["#2563eb", "#10b981"];
 
 export function ReportsPage() {
-  const { data, isLoading } = useQuery<ReportsData>({
+  const { data, isLoading, isError, refetch } = useQuery<ReportsData>({
     queryKey: ["reports"],
     queryFn: async () => (await api.get<ReportsData>("/admin/reports")).data,
   });
+
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
 
   const tierData = data
     ? [
@@ -42,7 +45,7 @@ export function ReportsPage() {
         title="Platform Reports"
         description="High-level performance, revenue trajectory and engagement metrics."
         actions={
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
             <Download className="h-4 w-4" /> Export PDF
           </Button>
         }

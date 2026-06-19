@@ -211,6 +211,30 @@ export default async function QnAPage({
           ))}
         </ul>
       )}
+
+      {data.totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2">
+          {data.page > 1 && (
+            <Link
+              href={`/learn/${courseId}/qna?${(() => { const p = new URLSearchParams(qs); p.set("page", String(data.page - 1)); return p.toString(); })()}`}
+              className="rounded-full bg-surface-container-high px-4 py-2 text-sm font-bold hover:bg-surface-container-highest"
+            >
+              ← Previous
+            </Link>
+          )}
+          <span className="text-sm text-on-surface-variant">
+            Page {data.page} of {data.totalPages}
+          </span>
+          {data.page < data.totalPages && (
+            <Link
+              href={`/learn/${courseId}/qna?${(() => { const p = new URLSearchParams(qs); p.set("page", String(data.page + 1)); return p.toString(); })()}`}
+              className="rounded-full bg-surface-container-high px-4 py-2 text-sm font-bold hover:bg-surface-container-highest"
+            >
+              Next →
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

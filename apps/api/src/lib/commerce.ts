@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "./prisma.js";
 import type { Prisma } from "@prisma/client";
 import { safeNotifyTeacher } from "./teacher-notifications.js";
+import { safeNotifyAdmin } from "./admin-notifications.js";
 
 export type FinalizePurchaseInput = {
   purchaseId: string;
@@ -230,6 +231,13 @@ async function notifyNewEnrollment(courseId: string, studentId: string) {
     title: "New student enrollment",
     body: `${student.user.name} enrolled in ${course.title}`,
     href: `/courses/${courseId}/students`,
+    metadata: { courseId, studentId },
+  });
+  safeNotifyAdmin({
+    kind: "NEW_ENROLLMENT",
+    title: "New course enrollment",
+    body: `${student.user.name} enrolled in ${course.title}`,
+    href: `/students`,
     metadata: { courseId, studentId },
   });
 }

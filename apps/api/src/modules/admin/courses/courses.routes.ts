@@ -124,11 +124,17 @@ export async function courseRoutes(app: FastifyInstance) {
         categoryId: z.string().cuid().nullable().optional(),
         thumbnailUrl: z.string().url().nullable().optional(),
         priceCents: z.number().int().min(0).max(100_000_00).optional(),
+        learningOutcomes: z.array(z.string().trim().min(1).max(200)).max(8).optional(),
       })
       .parse(request.body ?? {});
 
     const existing = await prisma.course.findUnique({ where: { id } });
     if (!existing) throw notFound("Course not found");
+
+    const learningOutcomes =
+      body.learningOutcomes !== undefined
+        ? body.learningOutcomes.filter((item) => item.trim().length > 0).slice(0, 8)
+        : undefined;
 
     const course = await prisma.course.update({
       where: { id },
@@ -140,6 +146,7 @@ export async function courseRoutes(app: FastifyInstance) {
         ...(body.categoryId !== undefined && { categoryId: body.categoryId }),
         ...(body.thumbnailUrl !== undefined && { thumbnailUrl: body.thumbnailUrl }),
         ...(body.priceCents !== undefined && { priceCents: body.priceCents }),
+        ...(learningOutcomes !== undefined && { learningOutcomes }),
         lastContentEditAt: new Date(),
       },
     });

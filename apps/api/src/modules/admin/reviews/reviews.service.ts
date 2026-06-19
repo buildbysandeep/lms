@@ -1,8 +1,58 @@
-import type { ReviewStatus } from "@prisma/client";
+import type { Prisma, ReviewStatus } from "@prisma/client";
 import { prisma } from "../../../lib/prisma.js";
 import { notFound } from "../../../lib/errors.js";
 import { syncCourseReviewStats } from "../../../lib/review-stats.js";
 import { safeNotifyTeacher } from "../../../lib/teacher-notifications.js";
+import { buildListResponse, paginate, paginationSchema } from "../../../lib/pagination.js";
+
+export async function listReviews(query: {
+  page: number;
+  pageSize: number;
+  status?: ReviewStatus;
+  search?: string;
+}) {
+  const where: Prisma.ReviewWhereInput = {
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.search
+      ? {
+          OR: [
+            { comment: { contains: query.search, mode: "insensitive" } },
+            { course: { title: { contains: query.search, mode: "insensitive" } } },
+            { student: { user: { name: { contains: query.search, mode: "insensitive" } } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [total, rows] = await Promise.all([
+    prisma.review.count({ where }),
+    prisma.review.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      ...paginate(query.page, query.pageSize),
+      include: {
+        student: { include: { user: { select: { name: true, avatarUrl: true } } } },
+        course: { select: { id: true, title: true } },
+      },
+    }),
+  ]);
+
+  return buildListResponse(
+    rows.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      status: r.status,
+      courseId: r.courseId,
+      courseTitle: r.course.title,
+      studentName: r.student.user.name,
+      studentAvatar: r.student.user.avatarUrl,
+      createdAt: r.createdAt,
+    })),
+    total,
+    query,
+  );
+}
 
 export async function listCourseReviews(
   courseId: string,

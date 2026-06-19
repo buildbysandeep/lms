@@ -12,6 +12,7 @@ type Course = {
   thumbnailUrl: string | null;
   priceCents: number;
   categoryId: string | null;
+  learningOutcomes: string[];
 };
 
 type Category = { id: string; name: string };

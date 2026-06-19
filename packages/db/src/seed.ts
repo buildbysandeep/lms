@@ -83,6 +83,7 @@ async function connectRolePermissions() {
       "courses.moderate",
       "courses.manage",
       "categories.manage",
+      "marketing.manage",
       "reports.view",
       "audit.view",
       "announcements.manage",
@@ -1180,6 +1181,73 @@ async function upsertSettings() {
   }
 }
 
+async function seedMarketingCms() {
+  const featuredCourse = await prisma.course.findFirst({
+    where: { status: "PUBLISHED", isFeatured: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  if (featuredCourse) {
+    await prisma.homepageHeroCourse.deleteMany();
+    await prisma.homepageHeroCourse.create({ data: { courseId: featuredCourse.id } });
+    await prisma.course.update({
+      where: { id: featuredCourse.id },
+      data: {
+        learningOutcomes: [
+          "Apply industry-standard design patterns to real products",
+          "Build scalable component libraries with clear documentation",
+          "Collaborate effectively with engineering teams on handoff",
+        ],
+      },
+    });
+  }
+
+  const secondPublished = await prisma.course.findFirst({
+    where: { status: "PUBLISHED", id: featuredCourse ? { not: featuredCourse.id } : undefined },
+    orderBy: { totalStudents: "desc" },
+  });
+  if (secondPublished) {
+    await prisma.course.update({
+      where: { id: secondPublished.id },
+      data: {
+        learningOutcomes: [
+          "Understand core concepts through hands-on exercises",
+          "Complete a portfolio-ready capstone project",
+        ],
+      },
+    });
+  }
+
+  const instructors = await prisma.teacherProfile.findMany({
+    where: { verificationStatus: "VERIFIED", profilePublic: true, publicDisabled: false },
+    orderBy: { totalEarningsCents: "desc" },
+    take: 2,
+  });
+  await prisma.homepageInstructorSpotlight.deleteMany();
+  if (instructors.length > 0) {
+    await prisma.homepageInstructorSpotlight.createMany({
+      data: instructors.map((t, index) => ({
+        teacherProfileId: t.id,
+        sortOrder: index,
+      })),
+    });
+  }
+
+  const reviews = await prisma.review.findMany({
+    where: { status: "APPROVED", comment: { not: null } },
+    orderBy: { helpfulCount: "desc" },
+    take: 2,
+  });
+  await prisma.homepageReviewSpotlight.deleteMany();
+  if (reviews.length > 0) {
+    await prisma.homepageReviewSpotlight.createMany({
+      data: reviews.map((r, index) => ({
+        reviewId: r.id,
+        sortOrder: index,
+      })),
+    });
+  }
+}
+
 async function main() {
   if (process.env.NODE_ENV === "production" && process.env.ALLOW_PRISMA_SEED !== "true") {
     console.error("Refusing prisma seed in production (set ALLOW_PRISMA_SEED=true to override).");
@@ -1194,23 +1262,26 @@ async function main() {
   console.log("Seeding admin user...");
   await upsertAdmin();
 
-  console.log("Seeding demo teacher...");
-  await upsertDemoTeacher();
+  // console.log("Seeding demo teacher...");
+  // await upsertDemoTeacher();
 
-  console.log("Seeding categories...");
-  await upsertCategories();
+  // console.log("Seeding categories...");
+  // await upsertCategories();
 
-  console.log("Seeding platform settings...");
-  await upsertSettings();
+  // console.log("Seeding platform settings...");
+  // await upsertSettings();
 
-  console.log("Seeding people, courses and engagement data...");
-  await seedPeopleAndCourses();
+  // console.log("Seeding people, courses and engagement data...");
+  // await seedPeopleAndCourses();
 
-  console.log("Seeding teacher courses, curriculum, reviews, Q&A, payouts...");
-  await seedTeacherContent();
+  // console.log("Seeding teacher courses, curriculum, reviews, Q&A, payouts...");
+  // await seedTeacherContent();
 
-  console.log("Seeding student content (profile, enrollments, wishlist, certificates, help)...");
-  await seedStudentContent();
+  // console.log("Seeding student content (profile, enrollments, wishlist, certificates, help)...");
+  // await seedStudentContent();
+
+  // console.log("Seeding marketing CMS picks and learning outcomes...");
+  // await seedMarketingCms();
 
   console.log("✓ Seed complete");
 }

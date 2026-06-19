@@ -28,7 +28,8 @@ import {
   THead,
   TR,
 } from "@lms/ui";
-import { formatCurrency, initials } from "@/lib/utils";
+import { exportToCsv, formatCurrency, initials } from "@/lib/utils";
+import { ErrorScreen } from "@/components/shell/state-screens";
 
 type Student = {
   id: string;
@@ -49,7 +50,7 @@ export function StudentsPage() {
   const [status, setStatus] = useState<string>("all");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useQuery<StudentsResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<StudentsResponse>({
     queryKey: ["students", { search, status, page }],
     queryFn: async () => {
       const response = await api.get<StudentsResponse>("/admin/students", {
@@ -64,6 +65,8 @@ export function StudentsPage() {
     },
   });
 
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -72,7 +75,20 @@ export function StudentsPage() {
         description="All registered learners, verification state, lifetime spend and engagement."
         actions={
           <>
-            <Button variant="outline" size="sm">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (!data?.items) return;
+                exportToCsv("students.csv", data.items.map((s) => ({
+                  Name: s.name,
+                  Email: s.email,
+                  Status: s.status,
+                  Enrollments: s.enrollmentCount,
+                  "Lifetime Spend": formatCurrency(s.totalSpentCents),
+                })));
+              }}
+            >
               <Download className="h-4 w-4" /> Export CSV
             </Button>
             <Button size="sm">

@@ -94,6 +94,7 @@ export async function getOverview(studentId: string) {
     nextMilestone: nextMilestone
       ? {
           enrollmentId: nextMilestone.id,
+          courseId: nextMilestone.courseId,
           courseTitle: nextMilestone.course.title,
           progressPercent: nextMilestone.progressPercent,
         }

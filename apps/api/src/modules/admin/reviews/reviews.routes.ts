@@ -1,10 +1,25 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { logAudit } from "../../../lib/audit.js";
+import { paginationSchema } from "../../../lib/pagination.js";
 import * as service from "./reviews.service.js";
 
 export async function adminReviewsRoutes(app: FastifyInstance) {
   app.addHook("onRequest", app.requireAdmin);
+
+  app.get("/reviews", async (request) => {
+    const query = paginationSchema
+      .extend({
+        status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
+      })
+      .parse(request.query);
+    return service.listReviews({
+      page: query.page,
+      pageSize: query.pageSize,
+      status: query.status,
+      search: query.search,
+    });
+  });
 
   app.patch("/reviews/:id/status", async (request) => {
     const { id } = z.object({ id: z.string() }).parse(request.params);

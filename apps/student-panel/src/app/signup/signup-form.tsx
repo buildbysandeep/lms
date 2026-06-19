@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import Link from "next/link";
 import { signupAction, type AuthState } from "../login/actions";
 
 export function SignupForm() {
@@ -85,7 +86,10 @@ export function SignupForm() {
       </button>
 
       <p className="text-center text-[11px] text-on-surface-variant">
-        By signing up you agree to our Terms of Service & Privacy Policy.
+        By signing up you agree to our{" "}
+        <Link href="/terms" className="underline hover:text-primary">Terms of Service</Link>
+        {" & "}
+        <Link href="/privacy" className="underline hover:text-primary">Privacy Policy</Link>.
       </p>
     </form>
   );

@@ -14,6 +14,7 @@ export const PERMISSION_KEYS = {
   AUDIT_VIEW: "audit.view",
   ANNOUNCEMENTS_MANAGE: "announcements.manage",
   CATEGORIES_MANAGE: "categories.manage",
+  MARKETING_MANAGE: "marketing.manage",
   ROLES_MANAGE: "roles.manage",
 } as const;
 
@@ -48,6 +49,12 @@ export const PERMISSION_CATALOG: Array<{
     category: "Content",
     label: "Categories",
     description: "Manage taxonomy & categories",
+  },
+  {
+    key: PERMISSION_KEYS.MARKETING_MANAGE,
+    category: "Content",
+    label: "Marketing CMS",
+    description: "Curate homepage hero, educators, and testimonials",
   },
   {
     key: PERMISSION_KEYS.PAYOUTS_MANAGE,

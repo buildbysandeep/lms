@@ -56,7 +56,7 @@ export default async function QnAPage({
       </section>
 
       <nav className="flex items-center gap-2">
-        {(["", "OPEN", "ANSWERED"] as const).map((s) => (
+        {(["", "OPEN", "ANSWERED", "LOCKED"] as const).map((s) => (
           <Link
             key={s}
             href={`/courses/${id}/qna${s ? `?status=${s}` : ""}`}

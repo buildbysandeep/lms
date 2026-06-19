@@ -123,7 +123,16 @@ export default async function ThreadPage({
         })}
       </div>
 
-      <ReplyForm threadId={threadId} courseId={id} threadStatus={data.thread.status} />
+      {data.thread.status === "LOCKED" ? (
+        <div className="flex items-center gap-3 rounded-2xl border border-outline-variant/40 bg-surface-container-low p-5">
+          <span className="chip bg-surface-container-high text-on-surface-variant">Locked</span>
+          <p className="text-sm text-on-surface-variant">
+            This thread has been locked. No new replies can be posted.
+          </p>
+        </div>
+      ) : (
+        <ReplyForm threadId={threadId} courseId={id} threadStatus={data.thread.status} />
+      )}
     </div>
   );
 }

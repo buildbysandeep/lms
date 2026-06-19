@@ -50,3 +50,20 @@ export async function updateSecurity(request: FastifyRequest) {
   const body = z.object({ twoFactorEnabled: z.boolean() }).parse(request.body);
   return service.updateSecurity(request.currentUser!.id, body.twoFactorEnabled);
 }
+
+const notifSchema = z.object({
+  emailQna: z.boolean().optional(),
+  emailEnrollments: z.boolean().optional(),
+  emailReviews: z.boolean().optional(),
+  emailPayouts: z.boolean().optional(),
+  emailMarketing: z.boolean().optional(),
+});
+
+export async function getNotificationPrefs(request: FastifyRequest) {
+  return service.getNotificationPrefs(request.currentUser!.id);
+}
+
+export async function updateNotificationPrefs(request: FastifyRequest) {
+  const data = notifSchema.parse(request.body);
+  return service.updateNotificationPrefs(request.currentUser!.id, data);
+}

@@ -298,6 +298,7 @@ export async function getCourseBySlug(slug: string, studentId?: string) {
     totalModules: course.totalModules,
     avgRating: course.avgRating,
     totalReviews: course.totalReviews,
+    learningOutcomes: course.learningOutcomes,
     isFeatured: course.isFeatured,
     isBestseller: course.isBestseller,
     publishedAt: course.publishedAt,

@@ -37,6 +37,7 @@ type CourseDetail = {
   totalModules: number;
   avgRating: number;
   totalReviews: number;
+  learningOutcomes: string[];
   isBestseller: boolean;
   publishedAt: string | null;
   category: { name: string; slug: string } | null;
@@ -255,6 +256,17 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
               )}
 
               <ul className="mt-6 space-y-3 text-sm text-on-surface-variant">
+                {c.learningOutcomes.length > 0 && (
+                  <>
+                    <p className="font-headline text-sm font-bold text-on-surface">What you&apos;ll learn</p>
+                    {c.learningOutcomes.map((outcome) => (
+                      <li key={outcome} className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        <span>{outcome}</span>
+                      </li>
+                    ))}
+                  </>
+                )}
                 <li className="flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-primary" /> {c.curriculum.length} modules ·{" "}
                   {totalLessons} lessons
@@ -407,26 +419,7 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
             </section>
           )}
         </div>
-        <aside>
-          <div className="surface-card p-6">
-            <h3 className="mb-3 font-headline text-sm font-bold uppercase tracking-widest text-on-surface-variant">
-              What you'll learn
-            </h3>
-            <ul className="space-y-2 text-sm">
-              {[
-                "Build production-ready projects with industry best practices",
-                "Deep understanding of core concepts through hands-on exercises",
-                "Master advanced patterns to ship confidently",
-                "Network with peers and mentors in live Q&A",
-              ].map((b) => (
-                <li key={b} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <span>{b}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
+        <aside></aside>
       </div>
     </>
   );

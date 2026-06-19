@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Save } from "lucide-react";
+import { Plus, Save, Trash2 } from "lucide-react";
 import { updateCourseAction } from "../../actions";
 import { ImagePicker } from "@/components/media/image-picker";
 
@@ -16,6 +16,7 @@ type Course = {
   thumbnailUrl: string | null;
   priceCents: number;
   categoryId: string | null;
+  learningOutcomes: string[];
 };
 
 type Category = { id: string; name: string };
@@ -33,6 +34,7 @@ export function DetailsForm({ course, categories }: { course: Course; categories
     categoryId: course.categoryId ?? "",
     thumbnailUrl: course.thumbnailUrl ?? "",
     priceInr: String(Math.round(course.priceCents / 100)),
+    learningOutcomes: course.learningOutcomes?.length ? [...course.learningOutcomes] : [""],
   });
 
   function save() {
@@ -50,6 +52,7 @@ export function DetailsForm({ course, categories }: { course: Course; categories
           categoryId: form.categoryId || null,
           thumbnailUrl: form.thumbnailUrl.trim() || null,
           priceCents: Math.max(0, Math.round(Number(form.priceInr || 0) * 100)),
+          learningOutcomes: form.learningOutcomes.map((s) => s.trim()).filter(Boolean).slice(0, 8),
         });
         toast.success("Course details saved");
         router.refresh();
@@ -120,6 +123,56 @@ export function DetailsForm({ course, categories }: { course: Course; categories
       <Field label="Thumbnail" hint="Upload an image or paste a URL">
         <ImagePicker value={form.thumbnailUrl || null} onChange={(url) => setForm({ ...form, thumbnailUrl: url ?? "" })} label="Thumbnail" />
       </Field>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold text-on-surface-variant">What students will learn</span>
+          <button
+            type="button"
+            disabled={form.learningOutcomes.length >= 8}
+            onClick={() => setForm({ ...form, learningOutcomes: [...form.learningOutcomes, ""] })}
+            className="inline-flex items-center gap-1 rounded-lg border border-outline-variant/40 px-3 py-1.5 text-xs font-semibold text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50"
+          >
+            <Plus className="h-3 w-3" /> Add bullet
+          </button>
+        </div>
+        <p className="text-xs text-on-surface-variant">
+          Shown on the public course page sidebar. Add up to 8 concise outcomes.
+        </p>
+        {form.learningOutcomes.map((bullet, index) => (
+          <div key={index} className="flex items-center gap-2">
+            <input
+              className="le-input"
+              value={bullet}
+              maxLength={200}
+              placeholder="e.g. Build responsive layouts with modern CSS"
+              onChange={(e) => {
+                const next = [...form.learningOutcomes];
+                next[index] = e.target.value;
+                setForm({ ...form, learningOutcomes: next });
+              }}
+            />
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  learningOutcomes: form.learningOutcomes.filter((_, i) => i !== index),
+                })
+              }
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low"
+              aria-label="Remove outcome"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+        {form.learningOutcomes.length === 0 && (
+          <p className="text-sm text-on-surface-variant">
+            No outcomes yet — this section is hidden on the student course page.
+          </p>
+        )}
+      </div>
 
       <div className="flex justify-end">
         <button

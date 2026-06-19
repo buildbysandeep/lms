@@ -21,7 +21,9 @@ import {
 } from "recharts";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { PageHeader } from "@/components/shell/page-header";
+import { ErrorScreen } from "@/components/shell/state-screens";
 import { formatCompact, formatCurrency, formatNumber, initials, relativeTime } from "@/lib/utils";
 import {
   Avatar,
@@ -42,7 +44,7 @@ type DashboardData = {
     totalRevenueCents: number;
     refundRate: number;
   };
-  alerts: { pendingApprovals: number; oldestApprovalAt: string | null; systemHealth: number };
+  alerts: { pendingApprovals: number; oldestApprovalAt: string | null; systemHealth: number; pendingPayouts?: number };
   growth: Array<{ label: string; value: number }>;
   activity: Array<{
     id: string;
@@ -54,16 +56,19 @@ type DashboardData = {
 };
 
 export function DashboardPage() {
-  const { data, isLoading } = useQuery<DashboardData>({
+  const { user } = useAuth();
+  const { data, isLoading, isError, refetch } = useQuery<DashboardData>({
     queryKey: ["dashboard"],
     queryFn: async () => (await api.get<DashboardData>("/admin/dashboard")).data,
   });
+
+  if (isError) return <ErrorScreen onRetry={() => void refetch()} />;
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Mission control"
-        title="Welcome back, Administrator"
+        title={`Welcome back, ${user?.name?.split(" ")[0] ?? "Administrator"}`}
         description="Live snapshot of platform health, approvals, and recent admin activity."
         actions={
           <>
@@ -84,7 +89,6 @@ export function DashboardPage() {
           icon={Users}
           label="Total Users"
           value={data ? formatCompact(data.kpis.totalUsers) : undefined}
-          delta="+12.4% vs last week"
           tone="success"
           loading={isLoading}
         />
@@ -92,7 +96,6 @@ export function DashboardPage() {
           icon={BookOpen}
           label="Active Courses"
           value={data ? formatNumber(data.kpis.activeCourses) : undefined}
-          delta="+4 new this week"
           tone="info"
           loading={isLoading}
         />
@@ -100,7 +103,6 @@ export function DashboardPage() {
           icon={DollarSign}
           label="Revenue (all time)"
           value={data ? formatCurrency(data.kpis.totalRevenueCents) : undefined}
-          delta="+8.6% MoM"
           tone="primary"
           loading={isLoading}
         />
@@ -108,7 +110,6 @@ export function DashboardPage() {
           icon={RotateCcw}
           label="Refund Rate"
           value={data ? `${data.kpis.refundRate.toFixed(2)}%` : undefined}
-          delta="Stable vs last 30d"
           tone="warning"
           loading={isLoading}
         />
@@ -184,8 +185,8 @@ export function DashboardPage() {
             />
             <AlertRow
               tone="info"
-              title="Finance reconciliation"
-              description="Weekly payouts ready for approval"
+              title={`${data?.alerts.pendingPayouts ?? 0} payout${(data?.alerts.pendingPayouts ?? 0) === 1 ? "" : "s"} pending`}
+              description={data?.alerts.pendingPayouts ? "Pending teacher payouts awaiting approval" : "No pending payouts — all clear!"}
               cta="Open payouts"
               to="/payouts"
             />
@@ -265,14 +266,12 @@ function KpiCard({
   icon: Icon,
   label,
   value,
-  delta,
   tone,
   loading,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   value?: string;
-  delta?: string;
   tone: "primary" | "success" | "warning" | "info";
   loading?: boolean;
 }) {
@@ -297,7 +296,6 @@ function KpiCard({
           ) : (
             <p className="font-headline text-2xl font-extrabold text-on-surface">{value}</p>
           )}
-          <p className="mt-1 text-xs text-on-surface-variant">{delta}</p>
         </div>
       </CardContent>
     </Card>
