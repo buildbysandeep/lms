@@ -54,7 +54,7 @@ export function PreviewDrawer({
         className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      // right side drawer
+      
       <aside className="right-0 top-0 absolute flex h-full w-full max-w-xl flex-col border-l border-outline-variant/40 bg-surface-container-lowest shadow-2xl">
         <header className="flex items-start gap-3 border-b border-outline-variant/40 px-5 py-4">
           <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${meta.bg}`}>

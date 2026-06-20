@@ -206,6 +206,20 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
                 </div>
               </div>
             )}
+
+            <div className="mt-6">
+              {c.learningOutcomes.length > 0 && (
+                <div className="space-y-2">
+                  <p className="font-headline font-bold text-on-surface">What you&apos;ll learn</p>
+                  {c.learningOutcomes.map((outcome) => (
+                    <li key={outcome} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{outcome}</span>
+                    </li>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <aside className="surface-card overflow-hidden sticky top-20 self-start">
@@ -244,17 +258,6 @@ export default async function CourseDetail({ params }: { params: Promise<{ slug:
               )}
 
               <ul className="mt-6 space-y-3 text-sm text-on-surface-variant">
-                {c.learningOutcomes.length > 0 && (
-                  <>
-                    <p className="font-headline text-sm font-bold text-on-surface">What you&apos;ll learn</p>
-                    {c.learningOutcomes.map((outcome) => (
-                      <li key={outcome} className="flex items-start gap-2">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                        <span>{outcome}</span>
-                      </li>
-                    ))}
-                  </>
-                )}
                 <li className="flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-primary" /> {c.curriculum.length} modules ·{" "}
                   {totalLessons} lessons
