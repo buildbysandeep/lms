@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { apiGet } from "@/lib/api";
+import { buildCourseMetadata } from "@/lib/seo";
 import { getSession } from "@/lib/auth";
 import { EnrollButton } from "./enroll-button";
 import { WishlistButton } from "./wishlist-button";
@@ -99,29 +100,16 @@ export async function generateMetadata({
   const { slug } = await params;
   try {
     const c = await apiGet<CourseMeta>(`/api/student/catalog/courses/${slug}`);
-    const description =
-      c.subtitle ||
-      (c.description ? c.description.slice(0, 160) : `Learn ${c.title} with ${c.instructor.name}.`);
-    return {
-      title: c.title,
-      description,
-      alternates: { canonical: `/courses/${slug}` },
-      openGraph: {
-        title: c.title,
-        description,
-        type: "website",
-        url: `/courses/${slug}`,
-        images: c.thumbnailUrl ? [{ url: c.thumbnailUrl }] : undefined,
-      },
-      twitter: {
-        card: c.thumbnailUrl ? "summary_large_image" : "summary",
-        title: c.title,
-        description,
-        images: c.thumbnailUrl ? [c.thumbnailUrl] : undefined,
-      },
-    };
+    return buildCourseMetadata({
+      courseTitle: c.title,
+      subtitle: c.subtitle,
+      description: c.description,
+      instructorName: c.instructor.name,
+      slug,
+      thumbnailUrl: c.thumbnailUrl,
+    });
   } catch {
-    return { title: "Course" };
+    return { title: { absolute: "Course" } };
   }
 }
 

@@ -53,6 +53,25 @@ export async function isMaintenanceModeEnabled(): Promise<boolean> {
   return getBool("general.maintenanceMode", false);
 }
 
+export type PlatformSeoSettings = {
+  courseTitleTemplate: string;
+  defaultDescription: string;
+  siteName: string;
+};
+
+const DEFAULT_COURSE_TITLE_TEMPLATE = "{course_title} | Excilling Education";
+const DEFAULT_META_DESCRIPTION =
+  "Join a global community of learners. Earn certificates. Build careers. Learn at your own pace.";
+
+export async function getPlatformSeoSettings(): Promise<PlatformSeoSettings> {
+  const [courseTitleTemplate, defaultDescription, siteName] = await Promise.all([
+    getGeneralSetting("seo.titleTemplate", DEFAULT_COURSE_TITLE_TEMPLATE),
+    getGeneralSetting("seo.description", DEFAULT_META_DESCRIPTION),
+    getGeneralSetting("general.siteName", "Excilling LMS"),
+  ]);
+  return { courseTitleTemplate, defaultDescription, siteName };
+}
+
 export async function getGeneralSetting(key: string, fallback: string): Promise<string> {
   const map = await loadSettings();
   const category = key.split(".")[0];

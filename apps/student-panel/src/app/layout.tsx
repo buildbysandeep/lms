@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 import { Toaster } from "sonner";
-import { studentRootMetadata } from "@lms/config";
+import { buildRootMetadata } from "@/lib/seo";
 import "./globals.css";
 
 // next/font requires literal subsets/variable — keep in sync with packages/config/src/fonts.ts
@@ -21,7 +21,9 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = studentRootMetadata;
+export async function generateMetadata(): Promise<Metadata> {
+  return buildRootMetadata();
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

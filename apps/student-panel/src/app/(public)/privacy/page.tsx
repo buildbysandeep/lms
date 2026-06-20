@@ -1,7 +1,14 @@
 import { brand } from "@lms/config";
 import type { Metadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Privacy Policy" };
+export async function generateMetadata(): Promise<Metadata> {
+  return buildPageMetadata({
+    pageTitle: "Privacy Policy",
+    description: `Privacy Policy for ${brand.displayName}.`,
+    canonical: "/privacy",
+  });
+}
 
 export default function PrivacyPage() {
   return (

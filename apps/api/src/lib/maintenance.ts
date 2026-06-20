@@ -55,6 +55,7 @@ export function isMaintenanceExemptPath(pathname: string): boolean {
   if (path.startsWith("/api/admin")) return true;
   if (path.startsWith("/api/auth")) return true;
   if (path === "/api/public/platform-status") return true;
+  if (path === "/api/public/seo") return true;
   if (path.startsWith("/api/payments")) return true;
   if (path.startsWith("/api/media/stream")) return true;
   return false;

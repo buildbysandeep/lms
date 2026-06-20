@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { apiGet } from "@/lib/api";
+import { buildPageMetadata } from "@/lib/seo";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { InstructorIntroVideo } from "@/components/instructor/intro-video";
 
@@ -84,12 +85,14 @@ export async function generateMetadata({
   const { slug } = await params;
   try {
     const p = await apiGet<InstructorProfile>(`/api/student/instructors/${slug}`, { noAuth: true });
-    return {
-      title: `${p.name} · Instructor`,
+    return buildPageMetadata({
+      pageTitle: `${p.name} · Instructor`,
       description: p.headline ?? `Learn from ${p.name} on our platform.`,
-    };
+      canonical: `/instructors/${slug}`,
+      image: p.avatarUrl,
+    });
   } catch {
-    return { title: "Instructor" };
+    return { title: { absolute: "Instructor" } };
   }
 }
 
