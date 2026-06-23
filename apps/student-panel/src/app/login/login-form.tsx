@@ -78,6 +78,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-xl border-none bg-surface-container-highest py-4 pl-12 pr-4 text-on-surface placeholder:text-outline focus:ring-2 focus:ring-primary/40"
                 required
+                placeholder="johndoe@example.com"
               />
             </div>
           </div>
@@ -99,6 +100,7 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border-none bg-surface-container-highest py-4 pl-12 pr-12 text-on-surface placeholder:text-outline focus:ring-2 focus:ring-primary/40"
                 required
+                placeholder="••••••••"
               />
               <button
                 type="button"
